@@ -1,0 +1,13 @@
+# Local development
+node_modules/
+__pycache__/
+.venv/
+*.pyc
+.env*
+.DS_Store
+Thumbs.db
+# Never commit exported personal letters.
+A-note-for-you*.html
+test-results/
+playwright-report/
+*.zip

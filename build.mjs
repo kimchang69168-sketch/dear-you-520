@@ -1,0 +1,28 @@
+// Run with Node. Bundle local assets into one offline-capable document.
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+process.chdir(fileURLToPath(new URL('.', import.meta.url)));
+const read = (path) => readFileSync(path, 'utf8').trim();
+const data = (file, type) =>
+  'data:' + type + ';base64,' + readFileSync('assets/' + file).toString('base64');
+const bundle = read('src/shell.html')
+  .replace('<!--art-->', () => read('src/art.svg'))
+  .replace('<!--icons-->', () => read('src/icons.svg'))
+  .replace('/*style*/', () => read('src/style.css'))
+  .replace('/*note*/', () => read('src/note.js'))
+  .replace('/*editor*/', () => read('src/editor.js'))
+  .replaceAll(/__([a-z]+)\.woff2__/g, (_, font) => data(font + '.woff2', 'font/woff2'))
+  .replaceAll(/__([a-z]+)\.webp__/g, (_, animal) => data(animal + '.webp', 'image/webp'))
+  .replace(
+    '<!--licenses-->',
+    () =>
+      '<!--\n' +
+      ['nunito', 'fredoka', 'pacifico']
+        .map((font) => read('assets/' + font + '-LICENSE.txt'))
+        .join('\n\n')
+        .replaceAll('--', '—') +
+      '\n-->',
+  );
+mkdirSync('dist', { recursive: true });
+writeFileSync('dist/index.html', bundle + '\n');
+console.log('Built dist/index.html (' + Math.round(Buffer.byteLength(bundle) / 1024) + ' KB)');
