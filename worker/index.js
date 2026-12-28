@@ -22,21 +22,21 @@ function respond(request, status, body = null, headers = {}) {
   });
 }
 
-// Edge-local best-effort throttle for repeated writes. No IP is stored in R2.
-async function limitUploads(request) {
+// Isolate-local best-effort throttle. The hosted environment doesn't guarantee
+// access to the Cache API. Drop all counts every minute and bound memory use.
+const recent = new Map();
+let period = 0;
+function limitUploads(request) {
+  const now = Math.floor(Date.now() / 60000);
+  if (now !== period) {
+    recent.clear();
+    period = now;
+  }
   const ip = request.headers.get('cf-connecting-ip');
-  if (!ip || !globalThis.caches?.default) return false;
-  const cache = caches.default;
-  const url = new URL(request.url);
-  url.pathname = '/_quota/' + encodeURIComponent(ip) + '/' + Math.floor(Date.now() / 60000);
-  url.search = '';
-  const previous = await cache.match(url.toString());
-  const count = previous ? Number(await previous.text()) : 0;
-  if (count >= 8) return true;
-  await cache.put(
-    url.toString(),
-    new Response(String(count + 1), { headers: { 'Cache-Control': 'public, max-age=65' } }),
-  );
+  if (!ip) return false;
+  const count = recent.get(ip) || 0;
+  if (count >= 8 || (!count && recent.size >= 4096)) return true;
+  recent.set(ip, count + 1);
   return false;
 }
 
@@ -56,7 +56,7 @@ async function photos(request, env, url) {
       return reply(415);
     const size = Number(headers.get('Content-Length'));
     if (!Number.isInteger(size) || size < 32 || size > maxBytes) return reply(413);
-    if (await limitUploads(request)) return reply(429);
+    if (limitUploads(request)) return reply(429);
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength !== size) return reply(400);
     const id = newId();
@@ -99,7 +99,13 @@ export default {
     if (url.pathname === '/photos' || url.pathname.startsWith('/photos/')) {
       try {
         return await photos(request, env, url);
-      } catch {
+      } catch (error) {
+        console.error(
+          'Photo service unavailable',
+          request.method,
+          error.name,
+          error.message?.replace(/[0-9a-f]{32}/gi, '[id]').slice(0, 160),
+        );
         return respond(request, 503);
       }
     }
