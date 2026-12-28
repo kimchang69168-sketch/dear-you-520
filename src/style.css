@@ -973,7 +973,11 @@ dialog .link {
     padding-inline: 24px;
   }
 }
-@media (max-width: 415px) {
+@media (min-width: 521px) and (max-width: 550px) {
+  .left { left: -17px; }
+  .right { right: -17px; }
+}
+@media (max-width: 500px), (min-width: 761px) and (max-width: 845px) {
   #guide span {
     display: none;
   }

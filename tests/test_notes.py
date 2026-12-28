@@ -108,6 +108,21 @@ class Notes(unittest.TestCase):
         page.click("#reset")
         self.assertNotEqual(page.input_value("#message"), "A custom note")
 
+    def test_sharing_the_app_excludes_the_draft(self):
+        page = self.page
+        page.fill("#from", "Private draft")
+        page.fill("#email", "private@example.invalid")
+        page.click("#share-app")
+        public = "https://xo520.vercel.app/"
+        self.assertEqual(page.input_value("#url"), public)
+        self.assertFalse(page.is_visible("#setup-again"))
+        page.click("#copy-link")
+        self.assertEqual(page.evaluate("window.copied"), public)
+        page.click("#done")
+        self.assertEqual(page.input_value("#from"), "Private draft")
+        page.click("#preview")
+        self.assertFalse(page.is_visible("#share-app"))
+
     def test_math_and_all_three_choices(self):
         page = self.page
         self.export("Robin", "her")
@@ -212,7 +227,7 @@ class Notes(unittest.TestCase):
 
     def test_shared_link_email_and_failure_recovery(self):
         page = self.page
-        host = "https://dear-you-little-post.h-shnde-2790.chatgpt.site/"
+        host = "https://xo520.vercel.app/"
         app = Path(__file__).resolve().parents[1] / "dist" / "index.html"
         calls = []
         self.network.clear()

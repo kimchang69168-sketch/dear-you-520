@@ -1,6 +1,9 @@
 // Links contain a versioned note in the URL fragment. Photos use an opaque reference.
 // No credentials or arbitrary network destinations are taken from a note.
-const hostedEditor = 'https://dear-you-little-post.h-shnde-2790.chatgpt.site/';
+// Use the site hosting this copy, including local preview and independent forks.
+// Downloaded editors still need a public destination for links.
+const hostedEditor =
+  location.protocol === 'file:' ? 'https://xo520.vercel.app/' : location.origin + '/';
 const palettes = { her: '#ff91a9', him: '#91caff', mail: '#c5a1fa', flower: '#89d9b4' };
 const patterns = ['checks', 'dots', 'plain'];
 

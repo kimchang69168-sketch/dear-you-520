@@ -2,7 +2,7 @@
 
 // Keep an untouched copy of the stationery, before showing any sender controls.
 const blank = $('#stationery').cloneNode(true);
-blank.querySelectorAll('script, #guide, #back, #modal').forEach((node) => node.remove());
+blank.querySelectorAll('script, #guide, #back, #modal, #share-app').forEach((node) => node.remove());
 const defaultMessage = 'You’re my favorite reason to smile.';
 const draft = {
   to: 'her',
@@ -25,6 +25,8 @@ back.onclick = () => editor(true);
 
 function editor(returning = false) {
   guide.hidden = false;
+  $('#share-app').hidden = false;
+  $('#share-app').onclick = () => shareDialog(hostedEditor, true);
   back.hidden = true;
   theme(draft);
   show(
@@ -87,6 +89,7 @@ function editor(returning = false) {
     draft.email = email.value.trim();
     back.hidden = false;
     guide.hidden = true;
+    $('#share-app').hidden = true;
     pop();
     play({ ...draft, from: draft.from || 'Your name' }, true);
     window.scrollTo(0, 0);
@@ -107,6 +110,7 @@ function editor(returning = false) {
 }
 
 function dialog(title, content) {
+  modal.oncancel = null;
   modal.innerHTML = `<button aria-label="Close" class="close">${icon('x')}</button>
     <h2 id="dialog-title">${title}</h2>${content}`;
   $('.close').onclick = () => modal.close();

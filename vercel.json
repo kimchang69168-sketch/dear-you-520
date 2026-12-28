@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "node build.mjs --vercel",
+  "installCommand": "",
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/photos",
+      "destination": "https://dear-you-little-post.h-shnde-2790.chatgpt.site/photos"
+    },
+    {
+      "source": "/photos/:id",
+      "destination": "https://dear-you-little-post.h-shnde-2790.chatgpt.site/photos/:id"
+    }
+  ]
+}

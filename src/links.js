@@ -75,12 +75,21 @@ function setupEmail(tag) {
 
 async function showLink() {
   const url = await prepareLink();
-  if (!url) return;
+  if (url) shareDialog(url, false);
+}
+
+function shareDialog(url, appOnly) {
+  const title = appOnly ? 'Share Dear You' : 'Your link is ready';
+  const description = appOnly
+    ? 'Invite a friend to make their own love note. Your draft stays here.'
+    : 'Send this link privately. Anyone with it can see your note, ' +
+      (draft.photo ? 'photo and ' : 'and ') +
+      'reply email.';
   dialog(
-    'Your link is ready',
+    title,
     `
-    <p>Send this link privately. Anyone with it can see your note, ${draft.photo ? 'photo and ' : 'and '}reply email.</p>
-    <input type="text" class="url" aria-label="Your note link" id="url" readonly>
+    <p>${description}</p>
+    <input type="text" class="url" aria-label="${appOnly ? 'App link' : 'Your note link'}" id="url" readonly>
     <button class="button" id="copy-link">${icon('copy-icon')} Copy link</button>
     <div class="links">
       <button class="link" id="share-link">${icon('send')} Share link</button>
@@ -89,7 +98,7 @@ async function showLink() {
     <p class="feedback" id="link-status" role="status"></p>
     <button class="link setup-again" id="setup-again">Email setup</button>`,
   );
-  addDeletePhoto();
+  if (!appOnly) addDeletePhoto();
   const field = $('#url');
   field.value = url;
   field.onclick = () => field.select();
@@ -103,12 +112,16 @@ async function showLink() {
   share.hidden = !navigator.share;
   share.onclick = async () => {
     try {
-      await navigator.share({ title: 'A note for you', url });
+      await navigator.share({ title: appOnly ? 'Dear You 💌' : 'A note for you', url });
     } catch (err) {
       if (err.name !== 'AbortError') status.textContent = 'Try copying the link instead.';
     }
   };
   $('#done').onclick = () => modal.close();
+  if (appOnly) {
+    $('#setup-again').remove();
+    return;
+  }
   $('#setup-again').onclick = async () => {
     modal.close();
     setupEmail(await emailTag(draft.email).catch(() => null));

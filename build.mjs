@@ -1,5 +1,5 @@
 // Run with Node. Bundle local assets into one offline-capable document.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
 const read = (path) => readFileSync(path, 'utf8').trim();
@@ -32,6 +32,14 @@ const bundle = read('src/shell.html')
 mkdirSync('dist', { recursive: true });
 writeFileSync('dist/index.html', bundle + '\n');
 console.log('Built dist/index.html (' + Math.round(Buffer.byteLength(bundle) / 1024) + ' KB)');
+
+if (process.argv.includes('--vercel')) {
+  // Keep Worker code and the hosting manifest outside Vercel's public directory.
+  mkdirSync('public', { recursive: true });
+  copyFileSync('dist/index.html', 'public/index.html');
+  copyFileSync('docs/artwork/bunny.png', 'public/bunny.png');
+  process.exit(0);
+}
 
 // Use the same complete HTML in the hosted Worker and the offline download.
 mkdirSync('dist/server', { recursive: true });

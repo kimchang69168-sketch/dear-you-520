@@ -14,3 +14,5 @@ playwright-report/
 # Worker output is generated alongside the downloadable HTML.
 dist/server/
 dist/.openai/
+public/
+.vercel/

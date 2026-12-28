@@ -150,8 +150,14 @@ function editTheme() {
       photo: null,
     });
     customStyle = false;
+    theme(draft);
     modal.close();
   };
-  modal.addEventListener('close', () => theme(draft), { once: true });
+  // Restore the draft before closing so an immediate reopen sees the right photo.
+  modal.oncancel = () => theme(draft);
+  $('.close').onclick = () => {
+    theme(draft);
+    modal.close();
+  };
   setupPhotoEditor(next, update);
 }

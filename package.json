@@ -1,0 +1,12 @@
+{
+  "name": "dear-you-520",
+  "version": "1.0.0",
+  "private": true,
+  "description": "An editable love note with three math puzzles and a personal photo.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node build.mjs && node tests/preview.mjs",
+    "build": "node build.mjs",
+    "test": "node build.mjs && node scripts/validate-artifact.mjs && python tests/test_notes.py"
+  }
+}

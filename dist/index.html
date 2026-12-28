@@ -6,6 +6,13 @@
   <meta name="theme-color" content="#ffdee5">
   <meta name="referrer" content="no-referrer">
   <title>Dear You · Make a love note</title>
+  <meta name="description" content="Three little puzzles. One big question. Make a love note with a photo, a secret nickname and a little courage.">
+  <meta property="og:title" content="Dear You 💌">
+  <meta property="og:description" content="Three little puzzles. One big question.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://xo520.vercel.app/bunny.png">
+  <meta property="og:image:alt" content="A blushing bunny holding a pink love letter">
+  <meta name="twitter:card" content="summary">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23ff7690' stroke='%23512c22' stroke-width='2.5' d='M20 36C-16 12 11-4 20 10C29-4 56 12 20 36Z'/%3E%3C/svg%3E">
   <style id="css">@font-face {
   font-family: Fredoka;
@@ -982,7 +989,11 @@ dialog .link {
     padding-inline: 24px;
   }
 }
-@media (max-width: 415px) {
+@media (min-width: 521px) and (max-width: 550px) {
+  .left { left: -17px; }
+  .right { right: -17px; }
+}
+@media (max-width: 500px), (min-width: 761px) and (max-width: 845px) {
   #guide span {
     display: none;
   }
@@ -2051,6 +2062,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <nav aria-label="Note controls">
         <button class="chip" id="back" hidden><svg class="icon"><use href="#pen"/></svg>Back to editor</button>
         <button class="chip" id="guide" hidden><svg class="icon"><use href="#help"/></svg><span>How it works</span></button>
+        <button class="chip round" id="share-app" aria-label="Share the app" title="Share the app" hidden><svg class="icon"><use href="#send"/></svg></button>
         <button class="chip round" id="sound" aria-label="Sound effects" title="Turn sound effects on" aria-pressed="false"><svg class="icon"><use href="#mute"/></svg></button>
       </nav>
     </header>
@@ -2143,7 +2155,10 @@ function readSum(expression, target) {
 
 // Links contain a versioned note in the URL fragment. Photos use an opaque reference.
 // No credentials or arbitrary network destinations are taken from a note.
-const hostedEditor = 'https://dear-you-little-post.h-shnde-2790.chatgpt.site/';
+// Use the site hosting this copy, including local preview and independent forks.
+// Downloaded editors still need a public destination for links.
+const hostedEditor =
+  location.protocol === 'file:' ? 'https://xo520.vercel.app/' : location.origin + '/';
 const palettes = { her: '#ff91a9', him: '#91caff', mail: '#c5a1fa', flower: '#89d9b4' };
 const patterns = ['checks', 'dots', 'plain'];
 
@@ -2666,7 +2681,7 @@ if (envelope) play(envelope);</script>
 
 // Keep an untouched copy of the stationery, before showing any sender controls.
 const blank = $('#stationery').cloneNode(true);
-blank.querySelectorAll('script, #guide, #back, #modal').forEach((node) => node.remove());
+blank.querySelectorAll('script, #guide, #back, #modal, #share-app').forEach((node) => node.remove());
 const defaultMessage = 'You’re my favorite reason to smile.';
 const draft = {
   to: 'her',
@@ -2689,6 +2704,8 @@ back.onclick = () => editor(true);
 
 function editor(returning = false) {
   guide.hidden = false;
+  $('#share-app').hidden = false;
+  $('#share-app').onclick = () => shareDialog(hostedEditor, true);
   back.hidden = true;
   theme(draft);
   show(
@@ -2751,6 +2768,7 @@ function editor(returning = false) {
     draft.email = email.value.trim();
     back.hidden = false;
     guide.hidden = true;
+    $('#share-app').hidden = true;
     pop();
     play({ ...draft, from: draft.from || 'Your name' }, true);
     window.scrollTo(0, 0);
@@ -2771,6 +2789,7 @@ function editor(returning = false) {
 }
 
 function dialog(title, content) {
+  modal.oncancel = null;
   modal.innerHTML = `<button aria-label="Close" class="close">${icon('x')}</button>
     <h2 id="dialog-title">${title}</h2>${content}`;
   $('.close').onclick = () => modal.close();
@@ -3361,9 +3380,15 @@ function editTheme() {
       photo: null,
     });
     customStyle = false;
+    theme(draft);
     modal.close();
   };
-  modal.addEventListener('close', () => theme(draft), { once: true });
+  // Restore the draft before closing so an immediate reopen sees the right photo.
+  modal.oncancel = () => theme(draft);
+  $('.close').onclick = () => {
+    theme(draft);
+    modal.close();
+  };
   setupPhotoEditor(next, update);
 }
 
@@ -3444,12 +3469,21 @@ function setupEmail(tag) {
 
 async function showLink() {
   const url = await prepareLink();
-  if (!url) return;
+  if (url) shareDialog(url, false);
+}
+
+function shareDialog(url, appOnly) {
+  const title = appOnly ? 'Share Dear You' : 'Your link is ready';
+  const description = appOnly
+    ? 'Invite a friend to make their own love note. Your draft stays here.'
+    : 'Send this link privately. Anyone with it can see your note, ' +
+      (draft.photo ? 'photo and ' : 'and ') +
+      'reply email.';
   dialog(
-    'Your link is ready',
+    title,
     `
-    <p>Send this link privately. Anyone with it can see your note, ${draft.photo ? 'photo and ' : 'and '}reply email.</p>
-    <input type="text" class="url" aria-label="Your note link" id="url" readonly>
+    <p>${description}</p>
+    <input type="text" class="url" aria-label="${appOnly ? 'App link' : 'Your note link'}" id="url" readonly>
     <button class="button" id="copy-link">${icon('copy-icon')} Copy link</button>
     <div class="links">
       <button class="link" id="share-link">${icon('send')} Share link</button>
@@ -3458,7 +3492,7 @@ async function showLink() {
     <p class="feedback" id="link-status" role="status"></p>
     <button class="link setup-again" id="setup-again">Email setup</button>`,
   );
-  addDeletePhoto();
+  if (!appOnly) addDeletePhoto();
   const field = $('#url');
   field.value = url;
   field.onclick = () => field.select();
@@ -3472,12 +3506,16 @@ async function showLink() {
   share.hidden = !navigator.share;
   share.onclick = async () => {
     try {
-      await navigator.share({ title: 'A note for you', url });
+      await navigator.share({ title: appOnly ? 'Dear You 💌' : 'A note for you', url });
     } catch (err) {
       if (err.name !== 'AbortError') status.textContent = 'Try copying the link instead.';
     }
   };
   $('#done').onclick = () => modal.close();
+  if (appOnly) {
+    $('#setup-again').remove();
+    return;
+  }
   $('#setup-again').onclick = async () => {
     modal.close();
     setupEmail(await emailTag(draft.email).catch(() => null));
