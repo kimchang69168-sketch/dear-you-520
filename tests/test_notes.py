@@ -1,5 +1,6 @@
 """Exercise the real HTML downloads locally. No text goes to another app."""
 
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -35,10 +36,12 @@ class Notes(unittest.TestCase):
         self.addCleanup(self.page.close)
         self.page.set_default_timeout(3500)
         self.page.on("pageerror", lambda err: self.errors.append(str(err)))
-        self.page.on(
-            "request",
-            lambda req: self.network.append(req.url) if req.url.startswith("http") else None,
-        )
+        def record_request(request):
+            if request.url.startswith("http"):
+                self.network.append(request.url)
+
+        self.request_listener = record_request
+        self.page.on("request", record_request)
         # Stub the OS integrations so tests never write to the system clipboard or send.
         self.page.add_init_script("""
             Object.defineProperty(navigator, "share", {configurable:true,
@@ -57,7 +60,7 @@ class Notes(unittest.TestCase):
         page.fill("#from", sender)
         page.get_by_text("For " + gender, exact=True).click()
         with page.expect_download() as download:
-            page.click("#compose button[type=submit]")
+            page.click("#offline")
         dest = Path(self.temp.name) / "received.html"
         download.value.save_as(dest)
         self.assertLess(dest.stat().st_size, 400_000)
@@ -160,6 +163,149 @@ class Notes(unittest.TestCase):
         page.fill("#response", " ")
         page.click("#copy")
         self.assertIn("first", page.inner_text("#status"))
+
+
+    def test_change_sums_and_theme(self):
+        page = self.page
+        page.click("#math")
+        for bad in ["", "2+4", "3 / 0", "5", "5.00000000000000001 + 0", "bad", "1+()"]:
+            page.fill("#sum-0", bad)
+            self.assertTrue(page.is_disabled("#apply-sums"))
+            self.assertTrue(page.is_visible("#hint-0"))
+        for i, expr in enumerate(["10 / (1 + 1)", "(0.1+0.3)*5", "40 - 8 x 5"]):
+            page.fill("#sum-" + str(i), expr)
+        page.click("#apply-sums")
+        page.click("#theme")
+        page.click('[data-id="flower"]')
+        page.click('[data-pattern="dots"]')
+        page.fill("#color", "#345678")
+        page.click("#apply-theme")
+        page.get_by_text("For him", exact=True).click()
+        page.click("#theme")
+        page.click('[data-id="mail"]')
+        page.click(".close")
+        page.click("#preview")
+        self.assertTrue(page.is_visible('#mascot [data-for="flower"]'))
+        self.assertEqual(page.get_attribute("html", "data-pattern"), "dots")
+        self.assertIn("#345678", page.get_attribute("html", "style"))
+        self.assertIn("10 ÷", page.inner_text("#problem"))
+        self.solve()
+        self.assertIn("girlfriend", page.inner_text("#nickname-question"))
+        page.fill("#nickname", "Bunny")
+        page.click(".game button")
+        page.click("#yes")
+        page.click("#send-reply")
+        self.assertIn("No email", page.inner_text("#result"))
+        page.click("#back")
+        page.fill("#from", "Lee")
+        page.fill("#email", "offline@example.com")
+        with page.expect_download() as downloaded:
+            page.click("#offline")
+        dest = Path(self.temp.name) / "custom.html"
+        downloaded.value.save_as(dest)
+        self.assertNotIn("offline@example.com", dest.read_text(encoding="utf-8"))
+        page.goto(dest.as_uri())
+        self.assertTrue(page.is_visible('#mascot [data-for="flower"]'))
+        self.assertIn("10 ÷", page.inner_text("#problem"))
+        self.solve()
+
+    def test_shared_link_email_and_failure_recovery(self):
+        page = self.page
+        host = "https://dear-you-little-post.h-shnde-2790.chatgpt.site/"
+        app = Path(__file__).resolve().parents[1] / "dist" / "index.html"
+        calls = []
+        self.network.clear()
+        page.remove_listener("request", self.request_listener)
+
+        def intercept(route):
+            request = route.request
+            if request.url == host:
+                route.fulfill(path=app, content_type="text/html; charset=utf-8")
+            elif request.url.startswith("https://formsubmit.co/ajax/"):
+                if request.method == "OPTIONS":
+                    route.fulfill(status=204, headers={
+                        "Access-Control-Allow-Origin": "*",
+                        "Access-Control-Allow-Methods": "POST",
+                        "Access-Control-Allow-Headers": "content-type",
+                    })
+                    return
+                calls.append((request.url, json.loads(request.post_data)))
+                route.fulfill(
+                    status=200,
+                    headers={"Access-Control-Allow-Origin": "*"},
+                    json={"success": "false" if len(calls) == 2 else "true"},
+                )
+            else:
+                self.network.append(request.url)
+                route.abort()
+
+        page.route("**/*", intercept)
+        page.goto(host)
+        page.fill("#from", "O’Neal & 明")
+        page.fill("#email", "not-an-email")
+        page.click("#compose [type=submit]")
+        self.assertTrue(page.is_visible("#error"))
+        page.fill("#email", "letters+520@example.com")
+        page.click("#edit")
+        page.fill("#message", "Hi! 💌 <3")
+        page.click("#apply")
+        page.click("#math")
+        page.fill("#sum-0", "15-10")
+        page.click("#apply-sums")
+        page.click("#theme")
+        page.click('[data-id="mail"]')
+        page.click('[data-pattern="plain"]')
+        page.click("#apply-theme")
+        page.click("#compose [type=submit]")
+        self.assertEqual(len(calls), 0)
+        page.click("#activate")
+        page.wait_for_selector("#activate", state="hidden")
+        self.assertEqual(len(calls), 1)
+        self.assertNotIn("Answer", calls[0][1])
+        self.assertNotIn("Hi!", str(calls))
+        page.click("#confirmed")
+        page.click("#copy-link")
+        url = page.input_value("#url")
+        self.assertEqual(url, page.evaluate("window.copied"))
+        self.assertTrue(url.startswith(host + "#note="))
+        page.click("#done")
+        page.click("#compose [type=submit]")
+        self.assertTrue(page.is_visible("#url"))
+        page.goto("about:blank")
+        page.goto(url)
+        self.assertFalse(page.is_visible("#compose"))
+        self.assertTrue(page.is_visible('#mascot [data-for="mail"]'))
+        self.assertEqual(page.get_attribute("html", "data-pattern"), "plain")
+        self.assertIn("15−10", page.inner_text("#problem"))
+        self.solve()
+        page.fill("#nickname", "Sunny")
+        page.click(".game button")
+        self.assertEqual(page.inner_text("#signature"), "O’Neal & 明")
+        self.assertEqual(page.inner_text("#words"), "Hi! 💌 <3")
+        for choice, label in [("yes", "Yes"), ("time", "I need time"), ("no", "No")]:
+            page.click("#" + choice)
+            self.assertEqual(page.inner_text("#decision"), label)
+            self.assertEqual(len(calls), 1)
+            if choice != "no":
+                page.click("#again")
+        page.click("#send-reply")
+        page.wait_for_selector("#fallback")
+        self.assertIn("couldn’t confirm", page.inner_text("#status"))
+        page.fill("#response", "Thank you for telling me.")
+        page.click("#send-reply")
+        page.wait_for_selector("#result")
+        self.assertEqual(len(calls), 3)
+        address, fields = calls[-1]
+        self.assertEqual(address, "https://formsubmit.co/ajax/letters%2B520@example.com")
+        self.assertEqual(fields["Answer"], "No")
+        self.assertEqual(fields["message"], "Thank you for telling me.")
+        self.assertNotIn("#note", str(fields))
+        self.assertNotIn("Hi!", str(fields))
+        self.assertFalse(page.is_visible("#send-reply"))
+        page.goto("about:blank")
+        page.goto(host + "#note=broken")
+        self.assertIn("incomplete", page.inner_text("#title"))
+        self.assertEqual(len(calls), 3)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,114 @@
+// Links contain a versioned note in the URL fragment. Only the reply is posted.
+// No credentials or arbitrary network destinations are taken from a note.
+const hostedEditor = 'https://dear-you-little-post.h-shnde-2790.chatgpt.site/';
+const palettes = { her: '#ff91a9', him: '#91caff', mail: '#c5a1fa', flower: '#89d9b4' };
+const patterns = ['checks', 'dots', 'plain'];
+
+function validAddress(value) {
+  return (
+    typeof value === 'string' &&
+    value.length <= 254 &&
+    /^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(
+      value,
+    )
+  );
+}
+function packNote(note, mode = 'note') {
+  const payload = [
+    1,
+    note.from,
+    note.to,
+    note.message,
+    note.sums,
+    note.mascot,
+    note.color,
+    note.pattern,
+    note.email,
+  ];
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  const encoded = btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '');
+  return hostedEditor + '#' + mode + '=' + encoded;
+}
+function unpackNote(fragment) {
+  if (!fragment || fragment.length > 4500 || !/^[\w-]+$/.test(fragment))
+    throw Error('Invalid link');
+  const binary = atob(fragment.replaceAll('-', '+').replaceAll('_', '/'));
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  const [version, from, to, message, sums, mascot, color, pattern, email] = JSON.parse(
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+  );
+  const validText = (s, max) => typeof s === 'string' && s.length <= max && s.trim();
+  if (
+    version !== 1 ||
+    !validText(from, 36) ||
+    !['her', 'him'].includes(to) ||
+    !validText(message, 240) ||
+    !Array.isArray(sums) ||
+    sums.length !== 3 ||
+    !Object.hasOwn(palettes, mascot) ||
+    typeof mascot !== 'string' ||
+    typeof color !== 'string' ||
+    !/^#[0-9a-f]{6}$/i.test(color) ||
+    !patterns.includes(pattern) ||
+    !validAddress(email)
+  )
+    throw Error('Invalid note');
+  return {
+    from,
+    to,
+    message,
+    mascot,
+    color,
+    pattern,
+    email,
+    sums: sums.map((s, i) => readSum(s, targets[i])),
+  };
+}
+
+async function postEmail(address, fields) {
+  if (!validAddress(address)) throw Error('Invalid email');
+  const control = new AbortController();
+  const timer = setTimeout(() => control.abort(), 20000);
+  try {
+    const response = await fetch(
+      'https://formsubmit.co/ajax/' + encodeURIComponent(address).replace('%40', '@'),
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        referrerPolicy: 'origin',
+        credentials: 'omit',
+        signal: control.signal,
+        body: JSON.stringify({ ...fields, _url: hostedEditor, _template: 'table' }),
+      },
+    );
+    const result = await response.json();
+    if (
+      response.ok &&
+      /needs? (?:to be activated|activation)|activation (email|link)/i.test(result.message || '')
+    ) {
+      if (fields.Answer) throw Error('Activation needed');
+      return;
+    }
+    if (response.ok && (result.success === 'true' || result.success === true)) return;
+    throw Error('Submission failed');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function copyText(text, field) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    field.focus();
+    field.select();
+    try {
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    }
+  }
+}

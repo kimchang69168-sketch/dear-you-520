@@ -4,7 +4,17 @@
 const blank = $('#stationery').cloneNode(true);
 blank.querySelectorAll('script, #guide, #back, #modal').forEach((node) => node.remove());
 const defaultMessage = 'You’re my favorite reason to smile.';
-const draft = { to: 'her', from: '', message: defaultMessage };
+const draft = {
+  to: 'her',
+  from: '',
+  email: '',
+  message: defaultMessage,
+  mascot: 'her',
+  color: palettes.her,
+  pattern: 'checks',
+  sums: [...originalSums],
+};
+let customStyle = false;
 const modal = $('#modal');
 const guide = $('#guide');
 const back = $('#back');
@@ -15,13 +25,15 @@ back.onclick = () => editor(true);
 function editor(returning = false) {
   guide.hidden = false;
   back.hidden = true;
-  theme(draft.to);
+  theme(draft);
   show(
     `<form id="compose" autocomplete="off">
     <h1 id="title" tabindex="-1">Make a love note</h1>
     <p class="lead">Three little puzzles. One big question.</p>
     <label class="label" for="from">Your name</label>
     <div class="name">${icon('person')}<input type="text" id="from" placeholder="Your name or nickname" maxlength="36" dir="auto" aria-describedby="error"></div>
+    <div class="email-label"><label class="label" for="email">Reply email</label><small>For shared links</small></div>
+    <div class="name">${icon('mail-icon')}<input type="email" id="email" autocomplete="email" placeholder="you@example.com" maxlength="254" aria-describedby="error"></div>
     <p class="error" id="error" role="alert"></p>
     <fieldset>
       <legend>Who’s it for?</legend>
@@ -30,9 +42,14 @@ function editor(returning = false) {
         <label><input type="radio" name="to" value="him"><span><svg aria-hidden="true"><use href="#heart"/></svg>For him</span></label>
       </div>
     </fieldset>
-    <button class="button" type="submit">${icon('save')} Save note</button>
+    <div class="tools">
+      <button type="button" class="link" id="edit">${icon('pen')}Message</button>
+      <button type="button" class="link" id="math">${icon('calc')}Puzzles</button>
+      <button type="button" class="link" id="theme">${icon('palette')}Theme</button>
+    </div>
+    <button class="button" type="submit">${icon('chain')} Create link</button>
     <div class="links">
-      <button type="button" class="link" id="edit">${icon('pen')}Edit message</button>
+      <button type="button" class="link" id="offline">${icon('save')}Save HTML</button>
       <i></i>
       <button type="button" class="link" id="preview">${icon('eye')}Preview</button>
     </div>
@@ -42,20 +59,35 @@ function editor(returning = false) {
   const form = $('#compose');
   const name = $('#from');
   name.value = draft.from;
+  const email = $('#email');
+  email.value = draft.email;
+  form.noValidate = true;
   form.elements.to.value = draft.to;
   form.onchange = (event) => {
     if (event.target.name !== 'to') return;
     draft.to = form.elements.to.value;
-    theme(draft.to);
+    if (!customStyle) {
+      draft.mascot = draft.to;
+      draft.color = palettes[draft.to];
+    }
+    theme(draft);
     pop();
   };
   $('#edit').onclick = personalize;
+  $('#math').onclick = editPuzzles;
+  $('#theme').onclick = editTheme;
+  $('#offline').onclick = () => {
+    draft.from = name.value.trim();
+    if (!draft.from) return error(name, 'Add your name so they know who it’s from.');
+    saveLetter();
+  };
   $('#preview').onclick = () => {
     draft.from = name.value.trim();
+    draft.email = email.value.trim();
     back.hidden = false;
     guide.hidden = true;
     pop();
-    play({ ...draft, from: draft.from || 'Your name' });
+    play({ ...draft, from: draft.from || 'Your name' }, true);
     window.scrollTo(0, 0);
     $('#title').focus({ preventScroll: true });
   };
@@ -66,7 +98,10 @@ function editor(returning = false) {
       error(name, 'Add your name so they know who it’s from.');
       return;
     }
-    saveLetter();
+    draft.email = email.value.trim();
+    if (!validAddress(draft.email))
+      return error(email, 'Enter your email to receive their answer.');
+    createLink();
   };
 }
 
@@ -81,10 +116,10 @@ function instructions() {
   dialog(
     'How it works',
     `<ol>
-    <li>Sign your name and choose who the note is for. You can edit the message and preview it.</li>
-    <li>Tap <strong>Save note</strong> to download a single HTML file. Attach it to a chat and ask them to open it in a browser.</li>
-    <li>They solve three puzzles, pick a nickname, and see your big question.</li>
-    <li>They can share their reply or copy it into your chat. Nothing is sent automatically.</li>
+    <li>Sign your name and enter your reply email. Choose the wording, then edit the message, puzzles and theme.</li>
+    <li>Choose <strong>Create link</strong>. The first time, activate FormSubmit in your inbox. Anyone with the link can read the note and reply address.</li>
+    <li>Send the link privately. After solving the puzzles, they can send you a yes, no or “I need time” by email.</li>
+    <li><strong>Save HTML</strong> gives you an offline copy. Replies to that file use chat instead of email.</li>
     </ol>
     <button class="button" id="done">Got it</button>`,
   );
@@ -114,9 +149,9 @@ function personalize() {
 
 function renderLetter() {
   const shell = blank.cloneNode(true);
-  for (const image of shell.querySelectorAll('img')) {
-    if (image.dataset.for !== draft.to) image.remove();
-    else image.hidden = false;
+  for (const image of shell.querySelectorAll('#mascot > *')) {
+    if (image.dataset.for !== draft.mascot) image.remove();
+    else image.removeAttribute('hidden');
   }
   // Only copy the fixed resources that the recipient needs. Keep user text in
   // inert JSON and escape tag boundaries, including pasted closing script tags.
@@ -132,14 +167,14 @@ function renderLetter() {
         : '';
     })
     .join('\n');
-  const payload = JSON.stringify(draft)
+  const payload = JSON.stringify({ ...draft, email: '' })
     .replaceAll('<', '\\u003c')
     .replaceAll('>', '\\u003e')
     .replaceAll('&', '\\u0026');
   return new Blob(
     [
       '<!doctype html><html lang="en" data-to="',
-      draft.to,
+      draft.mascot,
       '"><head>',
       resources,
       '<title>Dear You · A note for you</title></head><body>',
@@ -170,7 +205,7 @@ function saveLetter() {
     'Ready to send!',
     `
     <p>Attach <strong>${filename}</strong> from your downloads to a chat. Ask them to save it and open it in their browser.</p>
-    <p>Anyone with the file can read your note. Their reply comes back when they share or paste it into your chat.</p>
+    <p>This offline file leaves out your email. They can share or paste their reply in your chat. Use Create link for email replies.</p>
     <button class="button" id="done">Done</button>
     <button class="link" id="retry">${icon('save')} Download again</button>`,
   );
@@ -180,4 +215,3 @@ function saveLetter() {
     saveLetter();
   };
 }
-editor();

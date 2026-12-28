@@ -36,10 +36,18 @@ sound.onclick = () => {
   pop();
 };
 
-function theme(to) {
-  document.documentElement.dataset.to = to;
-  document.querySelector('meta[name=theme-color]').content = to === 'her' ? '#ffdee6' : '#d9edff';
-  for (const image of art.children) image.hidden = image.dataset.for !== to;
+function theme({ mascot, color, pattern }) {
+  const root = document.documentElement;
+  root.dataset.pattern = pattern;
+  root.dataset.to = mascot;
+  root.style.setProperty('--tint', color);
+  root.toggleAttribute(
+    'data-custom',
+    !['her', 'him'].includes(mascot) || color !== palettes[mascot],
+  );
+  document.querySelector('meta[name=theme-color]').content =
+    getComputedStyle(root).getPropertyValue('--base');
+  for (const item of art.children) item.toggleAttribute('hidden', item.dataset.for !== mascot);
 }
 function show(content, focus = true) {
   panel.innerHTML = content;
@@ -82,19 +90,14 @@ function hearts() {
   }
 }
 
-const puzzles = [
-  { sum: '3 + 2', answer: '5' },
-  { sum: '6 − 4', answer: '2' },
-  { sum: '7 − 7', answer: '0' },
-];
 function progress(done) {
   const label = done === 3 ? '520' : 'Puzzle ' + (done + 1) + ' of 3';
   return (
     '<div class="progress" role="img" aria-label="' +
     label +
     '">' +
-    puzzles
-      .map(({ answer }, i) => {
+    targets
+      .map((answer, i) => {
         const state = i < done ? 'solved' : i === done ? 'current' : 'future';
         return (
           '<span class="' +
@@ -108,27 +111,29 @@ function progress(done) {
     '</div>'
   );
 }
-function play(note) {
+function play(note, preview = false) {
   let step = 0;
   let nickname = '';
-  theme(note.to);
+  theme(note);
   puzzle();
 
   function puzzle() {
-    const { sum, answer } = puzzles[step];
+    const answer = targets[step];
+    const sum = readSum(note.sums[step], answer);
     show(
       `<form class="game" autocomplete="off">
       ${progress(step)}
       <h1 id="title" tabindex="-1">A note for you</h1>
       <p class="lead">Solve three little puzzles to open it.</p>
-      <label class="equation">${sum} =
-        <input id="answer" type="text" inputmode="numeric" placeholder="?" aria-label="Answer to ${sum}" aria-describedby="error" enterkeyhint="done">
+      <label class="equation ${sum.length > 8 ? 'long' : ''}"><span id="problem"></span>
+        <input id="answer" type="text" inputmode="numeric" placeholder="?" aria-labelledby="problem" aria-describedby="error" enterkeyhint="done">
       </label>
       <p role="alert" class="error" id="error"></p>
       <button class="button">Check answer ${icon('ok')}</button>
     </form>`,
       step > 0,
     );
+    $('#problem').textContent = sum + ' =';
     const input = $('#answer');
     if (step > 0) input.focus({ preventScroll: true });
     $('.game').onsubmit = (event) => {
@@ -140,7 +145,7 @@ function play(note) {
       }
       pop(700 + step * 105);
       step++;
-      if (step < puzzles.length) puzzle();
+      if (step < targets.length) puzzle();
       else askNickname();
     };
   }
@@ -199,6 +204,10 @@ function play(note) {
       time: 'I need a little time to think about it. Can we talk?',
     };
     pop(choice === 'yes' ? 950 : 570);
+    if (note.email || preview) {
+      emailReply(choice);
+      return;
+    }
     show(`<div class="game">
       <h1 id="title" tabindex="-1">Your reply</h1>
       <p class="lead">Send this back to <bdi id="recipient"></bdi> in your chat. You can edit it first.</p>
@@ -242,22 +251,84 @@ function play(note) {
     };
     copy.onclick = async () => {
       if (!ready()) return;
-      let copied = false;
-      try {
-        await navigator.clipboard.writeText(response.value.trim());
-        copied = true;
-      } catch {
-        response.focus();
-        response.select();
-        try {
-          copied = document.execCommand('copy');
-        } catch {}
-      }
+      const copied = await copyText(response.value.trim(), response);
       status.textContent = copied
         ? 'Copied! Paste it into your chat.'
         : 'Select and copy the text above, then paste it into your chat.';
     };
     $('#again').onclick = confess;
+  }
+
+  function emailReply(choice) {
+    const label = { yes: 'Yes', no: 'No', time: 'I need time' }[choice];
+    show(`<div class="game">
+      <h1 id="title" tabindex="-1">Your reply</h1>
+      <p class="lead">Your answer to <bdi id="recipient"></bdi> is <strong id="decision"></strong>.</p>
+      <label class="label" for="response">Add a little note (optional)</label>
+      <textarea id="response" rows="3" dir="auto" maxlength="480"></textarea>
+      <p class="fine" id="sending-info"></p>
+      <button class="button" id="send-reply">${icon('send')} ${preview ? 'Preview reply' : 'Send answer'}</button>
+      <p id="status" class="feedback" role="status"></p>
+      <button class="link" id="again">Change my answer</button>
+      <div id="fallback" hidden>
+        <textarea id="backup-text" readonly aria-label="Copyable reply" rows="3"></textarea>
+        <button class="link" id="copy">${icon('copy-icon')} Copy reply</button>
+      </div>
+    </div>`);
+    $('#recipient').textContent = note.from;
+    $('#decision').textContent = label;
+    $('#response').value = 'The nickname I picked was “' + nickname + '”.';
+    $('#sending-info').textContent = preview
+      ? 'Preview only. No email will be sent.'
+      : 'FormSubmit will email your answer and the text above to the sender. It keeps submissions for 30 days.';
+    const send = $('#send-reply');
+    const again = $('#again');
+    const response = $('#response');
+    const status = $('#status');
+    again.onclick = confess;
+    send.onclick = async () => {
+      if (send.disabled) return;
+      send.disabled = again.disabled = response.readOnly = true;
+      const message = response.value.trim();
+      $('#fallback').hidden = true;
+      status.textContent = 'Sending your answer…';
+      try {
+        if (!preview) {
+          await postEmail(note.email, {
+            _subject: 'Dear You · Your answer is ' + label,
+            Answer: label,
+            ...(message ? { message } : {}),
+          });
+        }
+        if (!send.isConnected) return;
+        show(`<div class="game">
+          <h1 id="title" tabindex="-1">${preview ? 'Preview complete' : 'Reply submitted'}</h1>
+          <p class="lead" id="result" role="status"></p>
+        </div>`);
+        $('#result').textContent = preview
+          ? 'No email was sent. Go back to the editor to share your note.'
+          : 'FormSubmit accepted your answer for ' + note.from + '. Thank you for being honest. ♡';
+        pop(820);
+      } catch (err) {
+        if (!send.isConnected) return;
+        send.disabled = again.disabled = response.readOnly = false;
+        status.textContent =
+          err.message === 'Activation needed'
+            ? 'The sender still needs to activate their email. You can copy your reply instead.'
+            : 'We couldn’t confirm sending. Try again or copy your reply into your chat.';
+        $('#fallback').hidden = false;
+        const backup = $('#backup-text');
+        response.oninput = () => {
+          backup.value = label + '\n' + response.value.trim();
+        };
+        response.oninput();
+        $('#copy').onclick = async () => {
+          status.textContent = (await copyText(backup.value, backup))
+            ? 'Copied! Paste your reply in your chat.'
+            : 'Copy the selected text into your chat.';
+        };
+      }
+    };
   }
 }
 

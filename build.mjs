@@ -9,8 +9,12 @@ const bundle = read('src/shell.html')
   .replace('<!--art-->', () => read('src/art.svg'))
   .replace('<!--icons-->', () => read('src/icons.svg'))
   .replace('/*style*/', () => read('src/style.css'))
-  .replace('/*note*/', () => read('src/note.js'))
-  .replace('/*editor*/', () => read('src/editor.js'))
+  .replace('/*note*/', () =>
+    ['puzzles', 'delivery', 'note'].map((name) => read('src/' + name + '.js')).join('\n\n'),
+  )
+  .replace('/*editor*/', () =>
+    ['editor', 'customize', 'links'].map((name) => read('src/' + name + '.js')).join('\n\n'),
+  )
   .replaceAll(/__([a-z]+)\.woff2__/g, (_, font) => data(font + '.woff2', 'font/woff2'))
   .replaceAll(/__([a-z]+)\.webp__/g, (_, animal) => data(animal + '.webp', 'image/webp'))
   .replace(

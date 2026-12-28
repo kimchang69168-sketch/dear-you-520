@@ -1,25 +1,28 @@
 # Dear You
 
-A little love note hidden behind three math puzzles. The sender signs the note, chooses a bunny or bear theme, and can edit the confession. The entire app runs in one HTML file.
+[Open the sender editor](https://dear-you-little-post.h-shnde-2790.chatgpt.site/) to make a personalized love note. Three math problems reveal **5, 2, 0**. The recipient picks a nickname, opens the confession, and answers **Will you be mine?**
 
-## Send a note
+## Share a link with email replies
 
-1. Open [dist/index.html](dist/index.html) in a browser. If you're on GitHub, download the file first.
-2. Type your name or nickname. Choose **For her** for a pink bunny and a question about a boyfriend, or **For him** for a blue bear and a question about a girlfriend.
-3. Use **Edit message** to change the text above “Will you be mine?” and **Preview** to play through the note. **Back to editor** keeps your changes.
-4. Select **Save note** and attach the downloaded `A-note-for-you.html` to your chat. Send only the exported note. The original file opens the editor.
+1. Enter your name and **Reply email**. Use an inbox you control.
+2. Choose **For her** or **For him** to set the nickname question. **Message** changes the confession. **Puzzles** accepts calculations with +, −, ×, ÷, decimals and parentheses. The editor checks that all three results are exactly 5, 2 and 0 in order.
+3. Choose **Theme** to pick Bunny, Bear, Love mail or Daisy. Set an accent color and a gingham, dotted or plain background. Saving a theme makes it independent of the wording.
+4. Try **Preview**. It never emails anyone. Return to the editor and choose **Create link**.
+5. For a new address, select **Send activation email**. Follow the confirmation from [FormSubmit](https://formsubmit.co/help), check spam if needed, then return to the same tab and choose **I’ve activated it**. Already activated on this site? You can skip the setup email.
+6. Copy or share the link in a private conversation. To repeat setup, click **Email setup** in the link dialog.
 
-Tell the recipient to download the attachment and open it in a browser with JavaScript enabled. Some chat apps and phone file previews block interactive HTML. In that case, use a desktop browser or open it directly in a browser that supports local files.
+The recipient solves each puzzle in order, retrying until correct. They can choose **Yes**, **No**, or **I need time**, edit the optional note, then select **Send answer**. That action submits their selected answer and text to the sender through [FormSubmit’s email API](https://formsubmit.co/ajax-documentation). If the service cannot confirm submission, they can retry or copy the reply to chat. An accepted request does not guarantee inbox delivery.
 
-## Answering
+## Offline alternative
 
-The puzzles unlock in order. A blank or incorrect answer stays on the same question. The three answers, **5**, **2**, and **0**, appear in the hearts above the nickname prompt. After entering a nickname, the recipient can answer yes, no, or ask for time.
+Open [dist/index.html](dist/index.html) in a browser, downloading it first if you’re on GitHub. **Save HTML** creates a self-contained `A-note-for-you.html` without the reply address or editor. Send that file as an attachment. The recipient can use their device’s share sheet or copy the reply into chat. Some chat previews block interactive HTML, so save the attachment and open it in a browser.
 
-The recipient can edit the suggested reply and use **Share reply** where supported, or **Copy reply** and paste it in the original chat. The app has no inbox and never sends a message on its own.
+## Privacy and limitations
 
-## Privacy
-
-The editor and exported note work offline. Both bundle their images, scripts, and fonts. Names and messages stay in the current page and any file the sender chooses to save. No phone number is required. Anyone who has a copy can read the contents, including by viewing the HTML source. The puzzles are just for fun. Reloading clears unsaved edits and progress.
+- The editor is public. Shared links contain the whole note and reply email encoded in the URL fragment. Anyone with the link can read and forward them, including someone with access to the chat or browser history. Links do not expire and can’t be revoked. The puzzles are for fun.
+- The app has no database or inbox. It stores a fingerprint of the last address marked activated on this browser. This is a convenience, not proof of delivery or ownership. FormSubmit handles confirmation. Reloading the editor clears unsaved changes.
+- Email setup sends a test request to FormSubmit. Sending an answer shares the destination, chosen answer and optional text with FormSubmit. The confession and puzzles are excluded. The [provider’s FAQ](https://formsubmit.co/help) states a 30-day retention period for submissions.
+- The link target is set in `src/delivery.js`. If you host a copy on a new domain, change that URL, rebuild and activate email from the new site.
 
 ## Source
 
@@ -27,12 +30,14 @@ The editor and exported note work offline. Both bundle their images, scripts, an
 | --- | --- |
 | `src/shell.html` | Page layout and controls |
 | `src/editor.js` | Sender form, preview, message editor and HTML export |
+| `src/customize.js`, `src/puzzles.js` | Theme controls, math editor and exact expression validation |
+| `src/links.js`, `src/delivery.js` | Link creation, validation, email activation and reply submission |
 | `src/note.js` | Quiz, nickname, confession and reply flow |
 | `src/style.css` | Responsive layout, themes and motion preferences |
 | `src/art.svg`, `src/icons.svg` | Stationery artwork and controls |
 | `assets/` | WebP mascots, local fonts and their licenses |
 | [docs/artwork](docs/artwork/README.md) | Original mascot PNGs and image prompts |
-| `tests/test_notes.py` | Browser tests that open the downloaded notes |
+| `tests/test_notes.py` | Browser tests for downloads, links, themes and email requests |
 | `dist/index.html` | Ready-to-use app, generated by `build.mjs` |
 
 ## Development
@@ -43,11 +48,11 @@ Use Node.js 18 or newer to rebuild after editing the source. There are no runtim
 node build.mjs
 ```
 
-The optional browser tests use Python 3.10+, Playwright and an installed copy of Google Chrome. Set `BROWSER_CHANNEL=msedge` to use Microsoft Edge instead. The tests stub the OS clipboard and share sheet and make no external requests.
+The optional browser tests use Python 3.10+, Playwright and an installed copy of Google Chrome. Set `BROWSER_CHANNEL=msedge` to use Microsoft Edge instead. Tests simulate the clipboard, share sheet and email service. They do not send any emails.
 
 ```sh
 python -m pip install playwright
 python tests/test_notes.py
 ```
 
-The private Sites deployment serves only `dist/`. Keep test downloads and personal notes outside this repository.
+The Sites deployment serves only `dist/`. Keep test downloads and personal notes outside this repository.

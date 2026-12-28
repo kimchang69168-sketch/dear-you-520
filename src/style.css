@@ -281,7 +281,7 @@ main {
   pointer-events: none;
   filter: drop-shadow(0 4px 0 #83403917);
 }
-#mascot img {
+#mascot > * {
   display: block;
   width: 100%;
   height: auto;
@@ -372,7 +372,7 @@ legend {
   font-weight: 850;
   margin-bottom: 7px;
 }
-input[type='text'],
+input:is([type='text'], [type='email']),
 textarea {
   display: block;
   width: 100%;
@@ -386,7 +386,7 @@ textarea {
   font-size: 1.05rem;
   outline: none;
 }
-input[type='text']:focus,
+input:is([type='text'], [type='email']):focus,
 textarea:focus {
   border-color: var(--focus);
   box-shadow: 0 0 0 3px var(--light);
@@ -407,7 +407,7 @@ textarea {
   align-items: center;
   position: relative;
 }
-.name input[type='text'] {
+.name input:is([type='text'], [type='email']) {
   padding-left: 47px;
 }
 .name .icon {
@@ -656,7 +656,7 @@ dialog .link {
   margin: 18px auto 26px;
   white-space: nowrap;
 }
-.equation input[type='text'] {
+.equation input:is([type='text'], [type='email']) {
   font: inherit;
   text-align: center;
   border: 2.4px solid var(--ink);
@@ -957,7 +957,7 @@ dialog .link {
     top: 18%;
     width: 29px;
   }
-  input[type='text'] {
+  input:is([type='text'], [type='email']) {
     min-height: 49px;
     font-size: 1rem;
   }
@@ -965,7 +965,7 @@ dialog .link {
     font-size: 2.2rem;
     gap: 13px;
   }
-  .equation input[type='text'] {
+  .equation input:is([type='text'], [type='email']) {
     width: 72px;
     height: 66px;
   }
@@ -1050,5 +1050,309 @@ dialog .link {
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+}
+/* Tune the paper and controls from any user-picked color without losing contrast. */
+:root[data-custom] {
+  --base: color-mix(in srgb, var(--tint) 25%, white);
+  --light: color-mix(in srgb, var(--tint) 26%, white);
+  --accent: color-mix(in srgb, var(--tint) 43%, white);
+  --pressed: color-mix(in srgb, var(--accent) 76%, var(--ink));
+  --stitch: color-mix(in srgb, var(--tint) 54%, #d9c1b6);
+  --depth: color-mix(in srgb, var(--tint) 54%, #bb9d94);
+  --tape: color-mix(in srgb, var(--tint) 75%, #e4dad3);
+  --wash: color-mix(in srgb, var(--tint) 7%, white);
+  --focus: color-mix(in srgb, var(--tint) 25%, #351919);
+}
+:root[data-pattern='dots'] .desk {
+  background-image: radial-gradient(circle, #ffffffa6 2.6px, transparent 3px);
+  background-size: 30px 30px;
+}
+:root[data-pattern='plain'] .desk {
+  background: none;
+}
+:root[data-pattern='plain'] .desk > svg {
+  display: none;
+}
+:is(button, input):disabled {
+  opacity: 0.55;
+  cursor: default;
+  transform: none;
+}
+.email-label,
+.color-row,
+.swatches,
+.sum-line,
+.tools,
+.patterns {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.email-label {
+  margin-top: 12px;
+}
+.email-label small {
+  color: var(--soft);
+  margin-bottom: 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+#compose fieldset {
+  margin: 12px 0 19px;
+}
+#compose .lead {
+  margin: 7px 0 17px;
+}
+#compose .links {
+  margin-top: 15px;
+}
+#compose .name input,
+#compose .options span {
+  min-height: 49px;
+}
+#compose .options span {
+  font-size: 1rem;
+}
+.tools {
+  margin: 0 auto 19px;
+  gap: 9px;
+}
+.tools button {
+  flex: 1;
+  min-width: 0;
+  border-radius: 11px;
+  min-height: 43px;
+  font-size: 0.95rem;
+  border: 1.6px solid #c9ab9b;
+  gap: 5px;
+  background: white;
+  box-shadow: 0 2px 0 #eadcd1;
+}
+.tools button:hover {
+  border-color: var(--ink);
+  background: var(--wash);
+  text-decoration: none;
+}
+.tools button .icon {
+  color: var(--focus);
+}
+dialog {
+  overflow-wrap: anywhere;
+}
+dialog .links {
+  margin-top: 10px;
+}
+dialog .links .link {
+  margin-top: 0;
+}
+.fine,
+.setup-again {
+  font-size: 0.9rem;
+  color: var(--soft);
+  margin: 13px 0 18px;
+}
+.url {
+  margin-bottom: 18px;
+}
+#setup-status:not(:empty) {
+  margin: 20px 0;
+}
+.setup-again {
+  margin: 0;
+  min-height: 30px;
+}
+.sum-line b {
+  min-width: 70px;
+  border-radius: 12px;
+  font: 600 1.42rem/1 var(--display);
+  padding: 15px 0;
+  background: var(--light);
+}
+.sum-line input[aria-invalid='true'] {
+  border-color: #b51b46;
+}
+.sum-row {
+  margin-bottom: 15px;
+}
+.sum-row:last-of-type {
+  margin-bottom: 24px;
+}
+.equation {
+  flex-wrap: wrap;
+  white-space: normal;
+}
+.equation span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.equation.long {
+  font-size: 1.7rem;
+  gap: 11px;
+  line-height: 1.25;
+}
+.themes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+}
+.design {
+  min-height: 84px;
+  border-radius: 15px;
+  border: 2px solid #ceb4a9;
+  background: color-mix(in srgb, var(--swatch) 19%, white);
+  flex-direction: column;
+  padding: 10px 0;
+  font-size: 1rem;
+}
+.mini-art > * {
+  width: 74px;
+  height: 49px;
+}
+.design[aria-pressed='true'],
+.pattern[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+}
+.color-row {
+  margin: 22px 0 17px;
+  flex-wrap: wrap;
+}
+.color-row .label {
+  margin: 0;
+}
+.swatch,
+#color {
+  width: 30px;
+  height: 30px;
+  border: 1.6px solid var(--ink);
+  border-radius: 50%;
+  position: relative;
+}
+.swatch[aria-pressed='true']::before {
+  content: '';
+  width: 8px;
+  height: 14px;
+  border: solid var(--ink);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+  margin-bottom: 2px;
+}
+#color {
+  border-radius: 8px;
+  background: white;
+  cursor: pointer;
+  padding: 1px;
+  width: 39px;
+  height: 32px;
+}
+#color::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+#color::-webkit-color-swatch {
+  border-radius: 4px;
+  border: none;
+}
+.patterns {
+  margin: 0 0 23px;
+}
+.pattern {
+  background: white;
+  border: 2px solid #ceb4a9;
+  border-radius: 12px;
+  flex: 1;
+  min-height: 44px;
+  font-size: 0.95rem;
+}
+.pattern[aria-pressed='true'] {
+  background: var(--light);
+}
+#backup-text {
+  margin: 16px 0 8px;
+}
+@media (max-height: 900px) {
+  main:has(#compose) {
+    padding-block: 21px 32px;
+    --hero: 203px;
+    --overlap: 29px;
+  }
+  main:has(#compose) .paper {
+    padding-block: calc(var(--overlap) + 10px) 19px;
+  }
+}
+@media (max-height: 800px), (max-width: 760px) {
+  main:has(#compose) {
+    padding-block: 9px 26px;
+    --hero: 164px;
+    --overlap: 25px;
+  }
+  #compose .lead {
+    margin-bottom: 12px;
+  }
+  #compose .label,
+  #compose legend {
+    margin-bottom: 5px;
+  }
+  #compose fieldset,
+  .email-label {
+    margin-top: 10px;
+  }
+  #compose .links {
+    margin-top: 11px;
+  }
+  #compose .name input,
+  #compose .options span {
+    min-height: 46px;
+  }
+  #compose fieldset,
+  .tools {
+    margin-bottom: 16px;
+  }
+  #compose .button {
+    min-height: 50px;
+  }
+}
+@media (max-width: 520px) {
+  .tools {
+    gap: 6px;
+  }
+  .tools button {
+    font-size: 0.88rem;
+    gap: 3px;
+    flex-direction: column;
+    min-height: 54px;
+  }
+  .tools button .icon {
+    width: 20px;
+    height: 20px;
+  }
+  .color-row {
+    display: grid;
+    justify-content: start;
+  }
+  .swatches {
+    gap: 11px;
+  }
+  .pattern {
+    font-size: 0.87rem;
+  }
+  .email-label small {
+    font-size: 0.82rem;
+  }
+  .mini-art > * {
+    height: 42px;
+    width: 63px;
+  }
+  .sum-line b {
+    min-width: 55px;
+  }
+}
+@media (max-width: 360px) {
+  .swatches {
+    gap: 7px;
+  }
+  .game .lead {
+    font-size: 0.94rem;
   }
 }
