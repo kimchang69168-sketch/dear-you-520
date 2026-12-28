@@ -8,12 +8,14 @@ const data = (file, type) =>
 const bundle = read('src/shell.html')
   .replace('<!--art-->', () => read('src/art.svg'))
   .replace('<!--icons-->', () => read('src/icons.svg'))
-  .replace('/*style*/', () => read('src/style.css'))
+  .replace('/*style*/', () => read('src/style.css') + '\n' + read('src/photos.css'))
   .replace('/*note*/', () =>
     ['puzzles', 'delivery', 'note'].map((name) => read('src/' + name + '.js')).join('\n\n'),
   )
   .replace('/*editor*/', () =>
-    ['editor', 'customize', 'links'].map((name) => read('src/' + name + '.js')).join('\n\n'),
+    ['editor', 'photos', 'photo-storage', 'customize', 'links']
+      .map((name) => read('src/' + name + '.js'))
+      .join('\n\n'),
   )
   .replaceAll(/__([a-z]+)\.woff2__/g, (_, font) => data(font + '.woff2', 'font/woff2'))
   .replaceAll(/__([a-z]+)\.webp__/g, (_, animal) => data(animal + '.webp', 'image/webp'))
@@ -30,3 +32,10 @@ const bundle = read('src/shell.html')
 mkdirSync('dist', { recursive: true });
 writeFileSync('dist/index.html', bundle + '\n');
 console.log('Built dist/index.html (' + Math.round(Buffer.byteLength(bundle) / 1024) + ' KB)');
+
+// Use the same complete HTML in the hosted Worker and the offline download.
+mkdirSync('dist/server', { recursive: true });
+mkdirSync('dist/.openai', { recursive: true });
+writeFileSync('dist/.openai/hosting.json', read('.openai/hosting.json') + '\n');
+const worker = read('worker/index.js').replace("'__APP__'", () => JSON.stringify(bundle));
+writeFileSync('dist/server/index.js', worker + '\n');

@@ -36,7 +36,7 @@ sound.onclick = () => {
   pop();
 };
 
-function theme({ mascot, color, pattern }) {
+function theme({ mascot, color, pattern, photo }) {
   const root = document.documentElement;
   root.dataset.pattern = pattern;
   root.dataset.to = mascot;
@@ -48,8 +48,26 @@ function theme({ mascot, color, pattern }) {
   document.querySelector('meta[name=theme-color]').content =
     getComputedStyle(root).getPropertyValue('--base');
   for (const item of art.children) item.toggleAttribute('hidden', item.dataset.for !== mascot);
+  const hasPhoto = Boolean(photo?.src);
+  const background = hasPhoto && photo.layout !== 'frame';
+  const framed = hasPhoto && photo.layout !== 'background';
+  art.hidden = hasPhoto;
+  $('#snapshot').hidden = !framed;
+  $('#backdrop').hidden = !background;
+  root.dataset.photo = hasPhoto ? photo.layout : 'none';
+  for (const img of document.querySelectorAll('#backdrop img, #snapshot img')) {
+    if (!hasPhoto || img.parentElement.closest('[hidden]')) {
+      img.removeAttribute('src');
+      continue;
+    }
+    if (img.getAttribute('src') !== photo.src) img.src = photo.src;
+    const position = photo.x + '% ' + photo.y + '%';
+    img.style.objectPosition = img.style.transformOrigin = position;
+    img.style.transform = 'scale(' + photo.zoom / 100 + ')';
+  }
 }
 function show(content, focus = true) {
+  document.querySelectorAll('.confetti').forEach((particle) => particle.remove());
   panel.innerHTML = content;
   panel.classList.remove('enter');
   void panel.offsetWidth;
@@ -76,12 +94,12 @@ function error(input, text) {
 }
 function hearts() {
   if (reduceMotion.matches) return;
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 16; i++) {
     const particle = document.createElement('span');
     particle.className = 'confetti';
     particle.setAttribute('aria-hidden', 'true');
     particle.textContent = '♥';
-    particle.style.left = 4 + Math.random() * 90 + '%';
+    particle.style.left = (i % 2 === 0 ? 1 : 86) + Math.random() * 10 + '%';
     particle.style.top = 33 + Math.random() * 62 + '%';
     particle.style.animationDelay = Math.random() * 0.4 + 's';
     particle.style.color = ['#fe7190', '#ffabbc', '#f3ad3d'][i % 3];
@@ -189,27 +207,82 @@ function play(note, preview = false) {
     $('#sweet').textContent = nickname;
     $('#signature').textContent = note.from;
     $('#yes').onclick = () => {
-      hearts();
       reply('yes');
+      hearts();
     };
     $('#no').onclick = () => reply('no');
     $('#time').onclick = () => reply('time');
     $('#change').onclick = askNickname;
   }
 
+  const endings = {
+    yes: {
+      title: 'It’s a yes!',
+      compose: 'A little happy dance?',
+      subject: 'They said yes! ♡',
+      sender:
+        'You took a deep breath and asked. They said yes! Now comes the fun part. What’s your first date going to be?',
+      reader:
+        'You just gave someone a very good reason to smile. Pick a day for that first date together. ♡',
+      symbol: 'heart',
+    },
+    no: {
+      title: 'A hug for your heart',
+      compose: 'A kind, honest no',
+      subject: 'They said no. A little hug for you',
+      sender:
+        'A no can hurt. It took courage to say how you feel. Give yourself time, respect their answer, and remember that you’re still just as lovable.',
+      reader:
+        'You can care about someone and still say no. Thank you for being clear about how you feel.',
+      symbol: 'daisy',
+    },
+    time: {
+      title: 'Give it a little time',
+      compose: 'Take your time',
+      subject: 'They need a little time',
+      sender:
+        'You’ve said what’s in your heart. Give them room to think and let them come back to you. In the meantime, go do something you love.',
+      reader:
+        'You don’t have to know just yet. Take the time you need, then tell them how you feel when you’re ready.',
+      symbol: 'post',
+    },
+  };
+
+  function finishReply(choice, message) {
+    const ending = endings[choice];
+    show(`<div class="game finale ${choice}">
+      <svg class="keepsake" aria-hidden="true"><use href="#${ending.symbol}"/></svg>
+      <h1 id="title" tabindex="-1">${preview || choice === 'yes' ? ending.title : choice === 'no' ? 'Thank you for being honest' : 'No rush at all'}</h1>
+      ${preview ? '<p class="preview-caption">In the sender’s email</p><blockquote id="their-words" dir="auto"></blockquote>' : ''}
+      <p class="lead" id="comfort"></p>
+      <p class="fine" id="result" role="status"></p>
+      ${preview ? '<button class="button" id="another">Try another answer</button>' : ''}
+    </div>`);
+    $('#comfort').textContent = preview ? ending.sender : ending.reader;
+    $('#result').textContent = preview
+      ? 'Preview only. No email was sent.'
+      : 'Answer submitted for ' + note.from + ' via FormSubmit.';
+    if (preview) {
+      $('#their-words').textContent = message || ending.subject;
+      $('#another').onclick = confess;
+    }
+    if (choice === 'yes') hearts();
+    pop(choice === 'yes' ? 960 : 520);
+  }
+
   function reply(choice) {
     const replies = {
-      yes: 'Yes, I’d love to be yours! 💗',
-      no: 'My answer is no, but thank you for telling me how you feel.',
-      time: 'I need a little time to think about it. Can we talk?',
+      yes: 'Yes, I’d love to be yours! Can I start calling you “' + nickname + '” now? 💗',
+      no: 'My answer is no, but I’m glad you trusted me enough to ask. I don’t feel the same way, and I wanted to be honest with you.',
+      time: 'I need a little time to think about it. Thank you for telling me how you feel. Can we talk again when I’m ready?',
     };
     pop(choice === 'yes' ? 950 : 570);
     if (note.email || preview) {
-      emailReply(choice);
+      emailReply(choice, replies[choice]);
       return;
     }
     show(`<div class="game">
-      <h1 id="title" tabindex="-1">Your reply</h1>
+      <h1 id="title" tabindex="-1">${endings[choice].compose}</h1>
       <p class="lead">Send this back to <bdi id="recipient"></bdi> in your chat. You can edit it first.</p>
       <div class="field"><textarea rows="4" aria-label="Your reply" id="response" dir="auto"></textarea></div>
       <button id="share" class="button">${icon('send')} Share reply</button>
@@ -224,9 +297,7 @@ function play(note, preview = false) {
       note.from +
       '! ' +
       replies[choice] +
-      '\nThe nickname I picked was “' +
-      nickname +
-      '”.';
+      (choice === 'yes' ? '' : '\nThe nickname I picked was “' + nickname + '”.');
     const status = $('#status');
     response.oninput = () => (status.textContent = '');
     const share = $('#share');
@@ -259,13 +330,13 @@ function play(note, preview = false) {
     $('#again').onclick = confess;
   }
 
-  function emailReply(choice) {
+  function emailReply(choice, defaultText) {
     const label = { yes: 'Yes', no: 'No', time: 'I need time' }[choice];
     show(`<div class="game">
-      <h1 id="title" tabindex="-1">Your reply</h1>
+      <h1 id="title" tabindex="-1">${endings[choice].compose}</h1>
       <p class="lead">Your answer to <bdi id="recipient"></bdi> is <strong id="decision"></strong>.</p>
-      <label class="label" for="response">Add a little note (optional)</label>
-      <textarea id="response" rows="3" dir="auto" maxlength="480"></textarea>
+      <label class="label" for="response">Your message (editable)</label>
+      <textarea id="response" rows="4" dir="auto" maxlength="480"></textarea>
       <p class="fine" id="sending-info"></p>
       <button class="button" id="send-reply">${icon('send')} ${preview ? 'Preview reply' : 'Send answer'}</button>
       <p id="status" class="feedback" role="status"></p>
@@ -277,7 +348,7 @@ function play(note, preview = false) {
     </div>`);
     $('#recipient').textContent = note.from;
     $('#decision').textContent = label;
-    $('#response').value = 'The nickname I picked was “' + nickname + '”.';
+    $('#response').value = defaultText;
     $('#sending-info').textContent = preview
       ? 'Preview only. No email will be sent.'
       : 'FormSubmit will email your answer and the text above to the sender. It keeps submissions for 30 days.';
@@ -295,20 +366,14 @@ function play(note, preview = false) {
       try {
         if (!preview) {
           await postEmail(note.email, {
-            _subject: 'Dear You · Your answer is ' + label,
+            _subject: 'Dear You · ' + endings[choice].subject,
             Answer: label,
             ...(message ? { message } : {}),
+            'From Dear You': endings[choice].sender,
           });
         }
         if (!send.isConnected) return;
-        show(`<div class="game">
-          <h1 id="title" tabindex="-1">${preview ? 'Preview complete' : 'Reply submitted'}</h1>
-          <p class="lead" id="result" role="status"></p>
-        </div>`);
-        $('#result').textContent = preview
-          ? 'No email was sent. Go back to the editor to share your note.'
-          : 'FormSubmit accepted your answer for ' + note.from + '. Thank you for being honest. ♡';
-        pop(820);
+        finishReply(choice, message);
       } catch (err) {
         if (!send.isConnected) return;
         send.disabled = again.disabled = response.readOnly = false;

@@ -12,6 +12,7 @@ const draft = {
   mascot: 'her',
   color: palettes.her,
   pattern: 'checks',
+  photo: null,
   sums: [...originalSums],
 };
 let customStyle = false;
@@ -117,7 +118,8 @@ function instructions() {
     'How it works',
     `<ol>
     <li>Sign your name and enter your reply email. Choose the wording, then edit the message, puzzles and theme.</li>
-    <li>Choose <strong>Create link</strong>. The first time, activate FormSubmit in your inbox. Anyone with the link can read the note and reply address.</li>
+    <li>To use a picture, open <strong>Theme</strong>, pick <strong>My photo</strong>, then choose how it appears.</li>
+    <li>Choose <strong>Create link</strong>. The first time, activate FormSubmit in your inbox. Anyone with the link can see the note, photo and reply address.</li>
     <li>Send the link privately. After solving the puzzles, they can send you a yes, no or “I need time” by email.</li>
     <li><strong>Save HTML</strong> gives you an offline copy. Replies to that file use chat instead of email.</li>
     </ol>
@@ -150,7 +152,7 @@ function personalize() {
 function renderLetter() {
   const shell = blank.cloneNode(true);
   for (const image of shell.querySelectorAll('#mascot > *')) {
-    if (image.dataset.for !== draft.mascot) image.remove();
+    if (draft.photo || image.dataset.for !== draft.mascot) image.remove();
     else image.removeAttribute('hidden');
   }
   // Only copy the fixed resources that the recipient needs. Keep user text in

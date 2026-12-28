@@ -60,12 +60,17 @@ function editPuzzles() {
 }
 
 function editTheme() {
-  const next = { mascot: draft.mascot, color: draft.color, pattern: draft.pattern };
+  const next = {
+    mascot: draft.mascot,
+    color: draft.color,
+    pattern: draft.pattern,
+    photo: draft.photo ? { ...draft.photo } : null,
+  };
   const names = { her: 'Bunny', him: 'Bear', mail: 'Love mail', flower: 'Daisy' };
   dialog(
     'Your theme',
     `
-    <p>Pick a design, then make it yours.</p>
+    ${photoControls}
     <div class="themes">
       ${Object.entries(names)
         .map(
@@ -88,7 +93,7 @@ function editTheme() {
         <input type="color" id="color" aria-label="Custom accent color" title="Pick a custom color">
       </div>
     </div>
-    <fieldset class="patterns"><legend>Background</legend>
+    <fieldset class="patterns" id="backgrounds"><legend>Background</legend>
       ${patterns.map((pattern, i) => `<button class="pattern" data-pattern="${pattern}">${['Gingham', 'Dots', 'Plain'][i]}</button>`).join('')}
     </fieldset>
     <button class="button" id="apply-theme">${icon('ok')} Save theme</button>
@@ -138,10 +143,15 @@ function editTheme() {
     pop();
   };
   $('#reset-theme').onclick = () => {
-    Object.assign(draft, { mascot: draft.to, color: palettes[draft.to], pattern: 'checks' });
+    Object.assign(draft, {
+      mascot: draft.to,
+      color: palettes[draft.to],
+      pattern: 'checks',
+      photo: null,
+    });
     customStyle = false;
     modal.close();
   };
   modal.addEventListener('close', () => theme(draft), { once: true });
-  update();
+  setupPhotoEditor(next, update);
 }

@@ -1,4 +1,4 @@
-// Links contain a versioned note in the URL fragment. Only the reply is posted.
+// Links contain a versioned note in the URL fragment. Photos use an opaque reference.
 // No credentials or arbitrary network destinations are taken from a note.
 const hostedEditor = 'https://dear-you-little-post.h-shnde-2790.chatgpt.site/';
 const palettes = { her: '#ff91a9', him: '#91caff', mail: '#c5a1fa', flower: '#89d9b4' };
@@ -15,7 +15,7 @@ function validAddress(value) {
 }
 function packNote(note, mode = 'note') {
   const payload = [
-    1,
+    note.photo ? 2 : 1,
     note.from,
     note.to,
     note.message,
@@ -25,6 +25,10 @@ function packNote(note, mode = 'note') {
     note.pattern,
     note.email,
   ];
+  if (note.photo) {
+    const { layout, x, y, zoom } = note.photo;
+    payload.push([uploaded.id, uploaded.key, layout, x, y, zoom]);
+  }
   const bytes = new TextEncoder().encode(JSON.stringify(payload));
   const encoded = btoa(String.fromCharCode(...bytes))
     .replaceAll('+', '-')
@@ -37,12 +41,12 @@ function unpackNote(fragment) {
     throw Error('Invalid link');
   const binary = atob(fragment.replaceAll('-', '+').replaceAll('_', '/'));
   const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-  const [version, from, to, message, sums, mascot, color, pattern, email] = JSON.parse(
+  const [version, from, to, message, sums, mascot, color, pattern, email, photo] = JSON.parse(
     new TextDecoder('utf-8', { fatal: true }).decode(bytes),
   );
   const validText = (s, max) => typeof s === 'string' && s.length <= max && s.trim();
   if (
-    version !== 1 ||
+    ![1, 2].includes(version) ||
     !validText(from, 36) ||
     !['her', 'him'].includes(to) ||
     !validText(message, 240) ||
@@ -64,6 +68,7 @@ function unpackNote(fragment) {
     color,
     pattern,
     email,
+    ...(version === 2 ? { photoRef: parsePhotoRef(photo) } : {}),
     sums: sums.map((s, i) => readSum(s, targets[i])),
   };
 }

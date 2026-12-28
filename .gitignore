@@ -11,3 +11,6 @@ A-note-for-you*.html
 test-results/
 playwright-report/
 *.zip
+# Worker output is generated alongside the downloadable HTML.
+dist/server/
+dist/.openai/

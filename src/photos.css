@@ -1,0 +1,234 @@
+/* Personal photo stationery */
+.theme-mode {
+  margin: 17px 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  gap: 5px;
+  border-radius: 15px;
+  background: var(--light);
+}
+.theme-mode button {
+  height: 40px;
+  font-size: 0.96rem;
+  gap: 6px;
+  border-radius: 12px;
+}
+.theme-mode button[aria-pressed='true'] {
+  background: white;
+  box-shadow: 0 1px 4px #49281628;
+}
+.drop-photo {
+  width: 100%;
+  min-height: 150px;
+  flex-direction: column;
+  gap: 10px;
+  background: white;
+  border: 2px dashed var(--focus);
+  border-radius: 18px;
+  font-size: 1.13rem;
+}
+.drop-photo:hover {
+  background: var(--wash);
+}
+.drop-photo svg {
+  width: 37px;
+  height: 37px;
+  color: var(--focus);
+  transform: rotate(-6deg);
+}
+.drop-photo small,
+.photo-hint {
+  color: var(--soft);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.photo-hint {
+  display: block;
+  margin-top: 12px;
+}
+#photo-status:not(:empty) {
+  margin: 10px 0;
+  color: var(--focus);
+}
+#photo-position {
+  aspect-ratio: 1.46;
+  width: min(100%, 300px);
+  position: relative;
+  margin: 0 auto;
+  border-radius: 16px;
+  border: 2px solid var(--ink);
+  background: var(--wash);
+  touch-action: none;
+  cursor: grab;
+}
+#photo-position:active {
+  cursor: grabbing;
+}
+#photo-position:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+#replace-photo {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 7px 11px;
+  border-radius: 22px;
+  background: white;
+  font-size: 0.88rem;
+  box-shadow: 0 1px 4px #49281633;
+}
+.photo-adjust,
+.zoom {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+}
+.photo-adjust span {
+  color: var(--soft);
+  margin-right: auto;
+  font-size: 0.89rem;
+}
+.photo-adjust .link {
+  font-size: 0.89rem;
+  margin: 0;
+}
+.zoom {
+  font-weight: 850;
+  font-size: 0.95rem;
+  margin: 0 0 8px;
+}
+.zoom input {
+  flex: 1;
+  accent-color: var(--focus);
+  height: 28px;
+}
+.photo-layout .pattern {
+  flex: auto;
+  padding: 3px 6px;
+  font-size: 0.9rem;
+}
+.patterns.photo-layout {
+  margin-bottom: 8px;
+}
+#backdrop {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  background: var(--base);
+  pointer-events: none;
+}
+#backdrop img,
+.crop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+#backdrop img {
+  opacity: 0.76;
+}
+#backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(#fff9f38a, transparent 36%, transparent 70%, #35211b22);
+}
+.crop {
+  overflow: hidden;
+}
+:root:is([data-photo='both'], [data-photo='background']) .desk {
+  display: none;
+}
+:root:is([data-photo='both'], [data-photo='background']) .brand {
+  background: var(--cream);
+  padding: 3px 15px 5px 11px;
+  border-radius: 40px;
+}
+:root[data-photo='background'] .paper {
+  padding-top: 38px;
+}
+#snapshot {
+  --rim: clamp(6px, 1vw, 9px);
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  background: #fffefa;
+  width: min(calc(var(--hero) * 0.91), 56%);
+  padding: var(--rim) var(--rim) calc(var(--rim) * 2);
+  margin: 14px auto calc(0px - var(--overlap));
+  position: relative;
+  z-index: 1;
+  transform: rotate(-4deg);
+  box-shadow: 0 5px 8px #30191126;
+}
+#snapshot::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 26%;
+  width: 48%;
+  height: 20px;
+  background: repeating-linear-gradient(115deg, #fff7 0 7px, transparent 7px 14px), var(--tape);
+  opacity: 0.94;
+  transform: rotate(8deg);
+  z-index: 1;
+}
+#snapshot .crop {
+  aspect-ratio: 1.46;
+  border-radius: 2px;
+}
+#snapshot svg {
+  width: 23%;
+  position: absolute;
+  bottom: -4%;
+  right: -8%;
+  transform: rotate(17deg);
+  color: #ff7693;
+}
+#delete-upload {
+  display: flex;
+  margin: 3px auto;
+}
+@media (max-width: 520px) {
+  #photo-position {
+    width: min(100%, 236px);
+  }
+  .photo-adjust {
+    gap: 7px;
+  }
+  .photo-adjust .link,
+  .photo-adjust span {
+    font-size: 0.82rem;
+  }
+  .theme-mode button {
+    font-size: 0.89rem;
+  }
+  .photo-layout {
+    gap: 5px;
+  }
+  .photo-layout .pattern {
+    font-size: 0.83rem;
+    padding-inline: 4px;
+  }
+  #snapshot {
+    --rim: 6px;
+  }
+  #snapshot::before {
+    height: 16px;
+    top: -8px;
+  }
+}
+@media (max-width: 380px) {
+  :root:is([data-photo='both'], [data-photo='background']) .brand {
+    padding-inline: 8px;
+    font-size: 1.12rem;
+  }
+  :root:is([data-photo='both'], [data-photo='background']) .brand svg {
+    width: 30px;
+  }
+}

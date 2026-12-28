@@ -38,7 +38,8 @@ function setupEmail(tag) {
   const status = $('#setup-status');
   activate.onclick = async () => {
     if (local) {
-      location.assign(packNote(draft, 'setup'));
+      const url = await prepareLink('setup');
+      if (url) location.assign(url);
       return;
     }
     activate.disabled = confirmed.disabled = true;
@@ -72,12 +73,13 @@ function setupEmail(tag) {
   };
 }
 
-function showLink() {
-  const url = packNote(draft);
+async function showLink() {
+  const url = await prepareLink();
+  if (!url) return;
   dialog(
     'Your link is ready',
     `
-    <p>Send this link privately. Anyone with it can read your note and reply email.</p>
+    <p>Send this link privately. Anyone with it can see your note, ${draft.photo ? 'photo and ' : 'and '}reply email.</p>
     <input type="text" class="url" aria-label="Your note link" id="url" readonly>
     <button class="button" id="copy-link">${icon('copy-icon')} Copy link</button>
     <div class="links">
@@ -87,6 +89,7 @@ function showLink() {
     <p class="feedback" id="link-status" role="status"></p>
     <button class="link setup-again" id="setup-again">Email setup</button>`,
   );
+  addDeletePhoto();
   const field = $('#url');
   field.value = url;
   field.onclick = () => field.select();
@@ -112,13 +115,38 @@ function showLink() {
   };
 }
 
-function start() {
+async function start() {
   const hash = location.hash.slice(1);
   if (!hash) return editor();
   try {
     const match = /^(note|setup)=(.+)$/.exec(hash);
     if (!match) throw Error('Unknown link');
     const note = unpackNote(match[2]);
+    if (note.photoRef) {
+      show(
+        '<h1 id="title" tabindex="-1">Opening your note…</h1><p class="lead">Loading the photo</p>',
+        false,
+      );
+      try {
+        await loadPhoto(note);
+      } catch {
+        delete note.photoRef;
+        if (match[1] === 'setup') {
+          editor();
+          dialog(
+            'Photo unavailable',
+            '<p>Return to the original editor and try creating your link again.</p>',
+          );
+          return;
+        }
+        play(note);
+        const warning = document.createElement('p');
+        warning.className = 'fine';
+        warning.textContent = 'The photo is unavailable. You can still open the note.';
+        panel.append(warning);
+        return;
+      }
+    }
     if (match[1] === 'note') {
       document.title = 'Dear You · A note for you';
       return play(note);

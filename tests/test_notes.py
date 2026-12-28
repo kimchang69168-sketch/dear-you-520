@@ -1,6 +1,7 @@
 """Exercise the real HTML downloads locally. No text goes to another app."""
 
 import json
+import subprocess
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -306,6 +307,106 @@ class Notes(unittest.TestCase):
         page.goto(host + "#note=broken")
         self.assertIn("incomplete", page.inner_text("#title"))
         self.assertEqual(len(calls), 3)
+
+
+    def test_photo_theme_offline_and_all_preview_endings(self):
+        page = self.page
+        page.fill("#from", "Jo")
+        page.click("#theme")
+        page.click("#my-photo")
+        page.set_input_files("#photo-file", {
+            "name": "broken.jpg", "mimeType": "image/jpeg", "buffer": b"broken"
+        })
+        page.wait_for_selector("#photo-status:not(:empty)")
+        self.assertTrue(page.is_disabled("#apply-theme"))
+        root = Path(__file__).resolve().parents[1]
+        page.set_input_files("#photo-file", root / "assets/bear.webp")
+        page.wait_for_selector("#photo-settings")
+        for layout in ["background", "frame", "both"]:
+            page.click(f'[data-layout="{layout}"]')
+            self.assertEqual(page.is_visible("#snapshot"), layout != "background")
+            self.assertEqual(page.is_visible("#backdrop"), layout != "frame")
+        page.fill("#photo-zoom", "150")
+        page.focus("#photo-position")
+        page.keyboard.press("ArrowLeft")
+        page.click("#apply-theme")
+        page.click("#theme")
+        page.click("#remove-photo")
+        page.click(".close")
+        self.assertTrue(page.is_visible("#snapshot"))
+        page.click("#preview")
+        self.solve()
+        page.fill("#nickname", "Sunny")
+        page.click(".game button")
+        for choice, words in [("yes", "first date"), ("no", "courage"), ("time", "room")]:
+            page.click("#" + choice)
+            page.click("#send-reply")
+            self.assertIn(words, page.inner_text("#comfort"))
+            self.assertIn("No email", page.inner_text("#result"))
+            page.click("#another")
+        page.click("#back")
+        with page.expect_download() as dl:
+            page.click("#offline")
+        path = Path(self.temp.name) / "photo.html"
+        dl.value.save_as(path)
+        page.goto(path.as_uri())
+        self.assertTrue(page.is_visible("#snapshot"))
+        self.assertTrue(page.is_visible("#backdrop"))
+        self.assertTrue(page.get_attribute("#snapshot img","src").startswith("data:image/jpeg;"))
+        self.assertIn("scale(1.5)", page.get_attribute("#snapshot img","style"))
+        self.assertIn("45%", page.get_attribute("#snapshot img","style"))
+        self.solve()
+
+    def test_private_photo_storage(self):
+        root = Path(__file__).resolve().parents[1]
+        server = subprocess.Popen(
+            ["node", "tests/preview.mjs", "0"], cwd=root,
+            stdout=subprocess.PIPE, text=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        )
+        self.addCleanup(server.stdout.close)
+        self.addCleanup(server.wait)
+        self.addCleanup(server.terminate)
+        host = server.stdout.readline().strip()
+        self.assertTrue(host.startswith("http://127.0.0.1:"))
+        page = self.page
+        page.remove_listener("request", self.request_listener)
+        page.goto(host)
+        page.fill("#from", "Sam")
+        page.fill("#email", "sam@example.invalid")
+        page.click("#theme")
+        page.click("#my-photo")
+        page.set_input_files("#photo-file", root / "docs/artwork/bunny.png")
+        page.wait_for_selector("#photo-settings")
+        page.click("#apply-theme")
+        page.click("#compose [type=submit]")
+        with page.expect_response(host + "photos") as response:
+            page.click("#confirmed")
+        self.assertEqual(201,response.value.status)
+        url = page.input_value("#url")
+        self.assertLess(len(url), 1000)
+        metadata = response.value.json()
+        self.assertNotIn(metadata["receipt"], url)
+        endpoint = host + "photos/" + metadata["id"]
+        stored = page.request.get(endpoint).body()
+        self.assertNotIn(b"JFIF", stored[:32])
+        self.assertEqual(403,page.request.delete(endpoint).status)
+        guest = self.browser.new_page()
+        self.addCleanup(guest.close)
+        guest.set_default_timeout(4000)
+        guest.goto(host + "#" + url.split("#")[1])
+        guest.wait_for_selector("#answer")
+        self.assertEqual(
+            page.get_attribute("#snapshot img","src"),
+            guest.get_attribute("#snapshot img","src")
+        )
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.click("#delete-upload")
+        page.wait_for_function("document.querySelector('#dialog-title').innerText === 'Photo deleted'")
+        guest.reload()
+        guest.wait_for_selector("#answer")
+        self.assertFalse(guest.is_visible("#snapshot"))
+        self.assertTrue(guest.is_visible("#mascot"))
 
 
 if __name__ == "__main__":
