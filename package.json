@@ -1,6 +1,6 @@
 {
   "name": "dear-you-520",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "An editable love note with three math puzzles and a personal photo.",
   "engines": { "node": ">=20" },

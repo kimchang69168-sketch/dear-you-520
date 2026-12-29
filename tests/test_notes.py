@@ -86,8 +86,18 @@ class Notes(unittest.TestCase):
             page.press("#answer", "Enter")
         self.assertEqual("".join(page.locator(".solved b").all_inner_texts()), "520")
         self.assertIn("520 means", page.inner_text("#title"))
-        self.assertIn("very end", page.inner_text("#hint-520"))
+        self.assertIn("at the end", page.inner_text("#hint-520"))
         self.assertNotIn("I love you", page.inner_text("#panel"))
+
+    def check_reply_note(self):
+        page = self.page
+        self.assertTrue(page.is_visible("#response"))
+        self.assertEqual(page.locator("#meaning-520").count(), 1)
+        note = page.inner_text("#meaning-520")
+        for text in ("520 means", "I love you", "Mandarin", "wǔ èr líng", "我爱你", "wǒ ài nǐ"):
+            self.assertIn(text, note)
+        self.assertNotIn("Mandarin", page.input_value("#response"))
+        self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
 
     def test_name_preview_and_editor(self):
         page = self.page
@@ -145,7 +155,9 @@ class Notes(unittest.TestCase):
         page.click("form button")
         self.assertEqual(page.inner_text("#sweet"), "Mochi")
         for choice, expected in [("no", "no,"), ("time", "time to think"), ("yes", "Yes,")]:
+            self.assertFalse(page.is_visible("#meaning-520"))
             page.click("#" + choice)
+            self.check_reply_note()
             answer = page.input_value("#response")
             for part in ["Robin", "Mochi", expected]:
                 self.assertIn(part, answer)
@@ -305,12 +317,14 @@ class Notes(unittest.TestCase):
         self.assertEqual(page.inner_text("#words"), "Hi! 💌 <3")
         for choice, label in [("yes", "Yes"), ("time", "I need time"), ("no", "No")]:
             page.click("#" + choice)
+            self.check_reply_note()
             self.assertEqual(page.inner_text("#decision"), label)
             self.assertEqual(len(calls), 1)
             if choice != "no":
                 page.click("#again")
         page.click("#send-reply")
         page.wait_for_selector("#fallback")
+        self.check_reply_note()
         self.assertIn("couldn’t confirm", page.inner_text("#status"))
         page.fill("#response", "Thank you for telling me.")
         page.click("#send-reply")
@@ -321,6 +335,7 @@ class Notes(unittest.TestCase):
         self.assertEqual(address, "https://formsubmit.co/ajax/letters%2B520@example.com")
         self.assertEqual(fields["Answer"], "No")
         self.assertEqual(fields["message"], "Thank you for telling me.")
+        self.assertNotIn("Mandarin", str(fields))
         self.assertNotIn("#note", str(fields))
         self.assertNotIn("Hi!", str(fields))
         self.assertFalse(page.is_visible("#send-reply"))
@@ -361,8 +376,10 @@ class Notes(unittest.TestCase):
         page.click(".game button")
         for choice, words in [("yes", "first date"), ("no", "courage"), ("time", "room")]:
             page.click("#" + choice)
+            self.check_reply_note()
             page.click("#send-reply")
             self.assertIn(words, page.inner_text("#comfort"))
+            self.assertIn("May 20", page.inner_text("#meaning-520"))
             self.assertIn("I love you", page.inner_text("#meaning-520"))
             self.assertIn("No email", page.inner_text("#result"))
             page.click("#another")

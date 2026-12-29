@@ -654,8 +654,9 @@ dialog .link {
   color: var(--focus);
   font-weight: 850;
   margin: 8px 0 20px;
+  text-wrap: balance;
 }
-#meaning-520 {
+.postscript {
   margin: 16px auto;
   padding: 13px 8px;
   background: var(--wash);
@@ -664,10 +665,17 @@ dialog .link {
   text-wrap: balance;
   animation: appear 0.35s ease-out;
 }
-#meaning-520 strong {
+.postscript strong {
   color: var(--focus);
-  white-space: nowrap;
   font-weight: 900;
+}
+.postscript p {
+  color: var(--soft);
+  font-size: 0.95rem;
+  margin-top: 4px;
+}
+.postscript span[lang] {
+  white-space: nowrap;
 }
 .equation {
   display: flex;
@@ -698,6 +706,9 @@ dialog .link {
 }
 .game .lead {
   margin: 12px auto 22px;
+}
+.reply .lead {
+  margin: 12px auto;
 }
 .game .error {
   margin: -10px auto 16px;

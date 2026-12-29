@@ -2,7 +2,7 @@
 
 [**Open Dear You 💌**](https://confess520.vercel.app/) · [Download the offline app](https://github.com/kimchang69168-sketch/dear-you-520/releases/latest/download/Dear-You.html) · [Download source](https://github.com/kimchang69168-sketch/dear-you-520/archive/refs/heads/main.zip)
 
-Make a personalized love note. Three math problems reveal **5, 2, 0**. The recipient gets a hint about the numbers, picks a nickname, opens the confession, and answers **Will you be mine?** The meaning of 520 appears after the reply.
+Make a personalized love note. Three math problems reveal **5, 2, 0**. The recipient gets a hint about the numbers, picks a nickname, opens the confession, and answers **Will you be mine?** Once they choose an answer, the reply page explains [why 520 means “I love you” in Mandarin](https://www.mandarinblueprint.com/blog/love-in-chinese/). The explanation stays separate from their message.
 
 To share the blank editor, use the paper plane in the header or send **https://confess520.vercel.app/**. Use **Create link** for a personal note. Keep everything after the `#` when sending that link.
 

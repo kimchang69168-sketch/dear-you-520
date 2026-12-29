@@ -174,7 +174,7 @@ function play(note, preview = false) {
     show(`<form class="game" autocomplete="off">
       ${progress(3)}
       <h1 id="title" class="teaser" tabindex="-1" aria-describedby="hint-520">Wanna know what 520 means?</h1>
-      <p id="hint-520">I’ll tell you at the very end ♡</p>
+      <p id="hint-520">You’ll find out at the end. Pinky promise ♡</p>
       <p class="lead" id="nickname-question">But first… if you had a ${partner}, what cute nickname would you give ${pronoun}?</p>
       <div class="field"><input id="nickname" type="text" maxlength="36" placeholder="Babe, Mochi, Sunshine…" aria-labelledby="nickname-question" aria-describedby="error" dir="auto"></div>
       <p class="error" role="alert" id="error"></p>
@@ -249,13 +249,10 @@ function play(note, preview = false) {
     },
   };
 
-  function revealMeaning(after) {
-    if (!after.isConnected || $('#meaning-520')) return;
-    after.insertAdjacentHTML(
-      'afterend',
-      '<p id="meaning-520" role="status">P.S. 520 means <strong>“I love you” ♡</strong></p>',
-    );
-  }
+  const meaningNote = `<aside id="meaning-520" class="postscript" aria-label="The secret behind 520">
+    <strong>520 means “I love you” ♡</strong>
+    <p>In Mandarin, 520 (<span lang="zh-Latn">wǔ èr líng</span>) sounds a little like <span lang="zh">我爱你</span> (<span lang="zh-Latn">wǒ ài nǐ</span>).</p>
+  </aside>`;
 
   function finishReply(choice, message) {
     const ending = endings[choice];
@@ -264,11 +261,11 @@ function play(note, preview = false) {
       <h1 id="title" tabindex="-1">${preview || choice === 'yes' ? ending.title : choice === 'no' ? 'Thank you for being honest' : 'No rush at all'}</h1>
       ${preview ? '<p class="preview-caption">In the sender’s email</p><blockquote id="their-words" dir="auto"></blockquote>' : ''}
       <p class="lead" id="comfort"></p>
+      <p class="postscript" id="meaning-520">P.S. In China, May 20 (5/20) is a day to say <strong>“I love you” ♡</strong></p>
       <p class="fine" id="result" role="status"></p>
       ${preview ? '<button class="button" id="another">Try another answer</button>' : ''}
     </div>`);
     $('#comfort').textContent = preview ? ending.sender : ending.reader;
-    revealMeaning($('#comfort'));
     $('#result').textContent = preview
       ? 'Preview only. No email was sent.'
       : 'Answer submitted for ' + note.from + ' via FormSubmit.';
@@ -291,8 +288,9 @@ function play(note, preview = false) {
       emailReply(choice, replies[choice]);
       return;
     }
-    show(`<div class="game">
-      <h1 id="title" tabindex="-1">${endings[choice].compose}</h1>
+    show(`<div class="game reply">
+      <h1 id="title" tabindex="-1" aria-describedby="meaning-520">${endings[choice].compose}</h1>
+      ${meaningNote}
       <p class="lead">Send this back to <bdi id="recipient"></bdi> in your chat. You can edit it first.</p>
       <div class="field"><textarea rows="4" aria-label="Your reply" id="response" dir="auto"></textarea></div>
       <button id="share" class="button">${icon('send')} Share reply</button>
@@ -326,7 +324,6 @@ function play(note, preview = false) {
       status.textContent = '';
       try {
         await navigator.share({ text: response.value.trim() });
-        revealMeaning(status);
       } catch (err) {
         if (err.name !== 'AbortError') status.textContent = 'Try copying your reply instead.';
       }
@@ -334,7 +331,6 @@ function play(note, preview = false) {
     copy.onclick = async () => {
       if (!ready()) return;
       const copied = await copyText(response.value.trim(), response);
-      if (copied) revealMeaning(status);
       status.textContent = copied
         ? 'Copied! Paste it into your chat.'
         : 'Select and copy the text above, then paste it into your chat.';
@@ -344,9 +340,10 @@ function play(note, preview = false) {
 
   function emailReply(choice, defaultText) {
     const label = { yes: 'Yes', no: 'No', time: 'I need time' }[choice];
-    show(`<div class="game">
-      <h1 id="title" tabindex="-1">${endings[choice].compose}</h1>
-      <p class="lead">Your answer to <bdi id="recipient"></bdi> is <strong id="decision"></strong>.</p>
+    show(`<div class="game reply">
+      <h1 id="title" tabindex="-1" aria-describedby="meaning-520">${endings[choice].compose}</h1>
+      ${meaningNote}
+      <p class="lead">Your answer to <bdi id="recipient"></bdi> is “<strong id="decision"></strong>”.</p>
       <label class="label" for="response">Your message (editable)</label>
       <textarea id="response" rows="4" dir="auto" maxlength="480"></textarea>
       <p class="fine" id="sending-info"></p>
@@ -401,7 +398,6 @@ function play(note, preview = false) {
         response.oninput();
         $('#copy').onclick = async () => {
           const copied = await copyText(backup.value, backup);
-          if (copied) revealMeaning(status);
           status.textContent = copied
             ? 'Copied! Paste your reply in your chat.'
             : 'Copy the selected text into your chat.';
