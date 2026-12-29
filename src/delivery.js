@@ -79,7 +79,7 @@ function unpackNote(fragment) {
 async function postEmail(address, fields) {
   if (!validAddress(address)) throw Error('Invalid email');
   const control = new AbortController();
-  const timer = setTimeout(() => control.abort(), 20000);
+  const timer = setTimeout(() => control.abort(), 12000);
   try {
     const response = await fetch(
       'https://formsubmit.co/ajax/' + encodeURIComponent(address).replace('%40', '@'),
@@ -92,20 +92,29 @@ async function postEmail(address, fields) {
         body: JSON.stringify({ ...fields, _url: hostedEditor, _template: 'table' }),
       },
     );
+    if (!response.ok) throw Error('Submission failed');
     const result = await response.json();
-    if (
-      response.ok &&
-      /needs? (?:to be activated|activation)|activation (email|link)/i.test(result.message || '')
-    ) {
+    // Some activation prompts use HTTP 200, even on a first reply.
+    if (/\b(?:activat(?:e|ion)|unactivated|not activated)\b/i.test(result.message || '')) {
       if (fields.Answer) throw Error('Activation needed');
       return;
     }
-    if (response.ok && (result.success === 'true' || result.success === true)) return;
+    if (result.success === 'true' || result.success === true) return;
     throw Error('Submission failed');
   } finally {
     clearTimeout(timer);
   }
 }
+
+// Encode the subject and body separately so typed punctuation and line breaks
+// remain part of the message. This creates a draft, never a delivery receipt.
+function emailDraft(address, subject, text) {
+  if (!validAddress(address)) throw Error('Invalid email');
+  const to = encodeURIComponent(address).replace('%40', '@');
+  const body = text.replace(/\r?\n/g, '\r\n');
+  return 'mailto:' + to + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+}
+
 async function copyText(text, field) {
   try {
     await navigator.clipboard.writeText(text);

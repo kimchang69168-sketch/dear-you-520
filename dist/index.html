@@ -115,7 +115,7 @@ button {
     transform 0.15s,
     box-shadow 0.15s;
 }
-button:focus-visible,
+:is(button, a):focus-visible,
 input[type='radio']:focus-visible + span {
   outline: 3px solid var(--focus);
   outline-offset: 4px;
@@ -691,7 +691,8 @@ dialog .link {
   font-size: 0.95rem;
   margin-top: 4px;
 }
-.postscript span[lang] {
+.postscript span[lang],
+#decision {
   white-space: nowrap;
 }
 .equation {
@@ -1276,8 +1277,27 @@ dialog .links .link {
 .url {
   margin-bottom: 18px;
 }
+#email-setup {
+  border-top: 2px dashed var(--stitch);
+  padding-top: 14px;
+  margin-top: 10px;
+  text-wrap: pretty;
+}
+#email-setup p {
+  margin: 0 0 6px;
+}
+#setup-address,
+#destination {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+#activate {
+  color: var(--focus);
+  margin-top: 0;
+}
 #setup-status:not(:empty) {
-  margin: 20px 0;
+  margin-top: 8px;
+  font-size: 0.92rem;
 }
 .setup-again {
   margin: 0;
@@ -1390,6 +1410,30 @@ dialog .links .link {
 }
 #backup-text {
   margin: 16px 0 8px;
+}
+#open-email {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  text-decoration: none;
+}
+#fallback .links {
+  margin-top: 12px;
+}
+#manual-info {
+  margin-top: 8px;
+}
+.reply #status:not(:empty) {
+  margin-bottom: 12px;
+}
+#send-reply.link,
+#send-reply.link + #again {
+  display: flex;
+  margin: 0 auto;
+}
+#send-reply.link {
+  color: var(--focus);
 }
 @media (max-height: 900px) {
   main:has(#compose) {
@@ -2268,7 +2312,7 @@ function unpackNote(fragment) {
 async function postEmail(address, fields) {
   if (!validAddress(address)) throw Error('Invalid email');
   const control = new AbortController();
-  const timer = setTimeout(() => control.abort(), 20000);
+  const timer = setTimeout(() => control.abort(), 12000);
   try {
     const response = await fetch(
       'https://formsubmit.co/ajax/' + encodeURIComponent(address).replace('%40', '@'),
@@ -2281,20 +2325,29 @@ async function postEmail(address, fields) {
         body: JSON.stringify({ ...fields, _url: hostedEditor, _template: 'table' }),
       },
     );
+    if (!response.ok) throw Error('Submission failed');
     const result = await response.json();
-    if (
-      response.ok &&
-      /needs? (?:to be activated|activation)|activation (email|link)/i.test(result.message || '')
-    ) {
+    // Some activation prompts use HTTP 200, even on a first reply.
+    if (/\b(?:activat(?:e|ion)|unactivated|not activated)\b/i.test(result.message || '')) {
       if (fields.Answer) throw Error('Activation needed');
       return;
     }
-    if (response.ok && (result.success === 'true' || result.success === true)) return;
+    if (result.success === 'true' || result.success === true) return;
     throw Error('Submission failed');
   } finally {
     clearTimeout(timer);
   }
 }
+
+// Encode the subject and body separately so typed punctuation and line breaks
+// remain part of the message. This creates a draft, never a delivery receipt.
+function emailDraft(address, subject, text) {
+  if (!validAddress(address)) throw Error('Invalid email');
+  const to = encodeURIComponent(address).replace('%40', '@');
+  const body = text.replace(/\r?\n/g, '\r\n');
+  return 'mailto:' + to + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+}
+
 async function copyText(text, field) {
   try {
     await navigator.clipboard.writeText(text);
@@ -2566,7 +2619,7 @@ function play(note, preview = false) {
     <p>In Mandarin, 520 (<span lang="zh-Latn">wǔ èr líng</span>) sounds a little like <span lang="zh">我爱你</span> (<span lang="zh-Latn">wǒ ài nǐ</span>).</p>
   </aside>`;
 
-  function finishReply(choice, message) {
+  function finishReply(choice, message, manual = false) {
     const ending = endings[choice];
     show(`<div class="game finale ${choice}">
       <svg class="keepsake" aria-hidden="true"><use href="#${ending.symbol}"/></svg>
@@ -2580,7 +2633,9 @@ function play(note, preview = false) {
     $('#comfort').textContent = preview ? ending.sender : ending.reader;
     $('#result').textContent = preview
       ? 'Preview only. No email was sent.'
-      : 'Answer submitted for ' + note.from + ' via FormSubmit.';
+      : manual
+        ? 'Check your email or chat app to make sure your reply went through.'
+        : 'FormSubmit accepted your reply for ' + note.from + '.';
     if (preview) {
       $('#their-words').textContent = message || ending.subject;
       $('#another').onclick = confess;
@@ -2652,6 +2707,7 @@ function play(note, preview = false) {
 
   function emailReply(choice, defaultText) {
     const label = { yes: 'Yes', no: 'No', time: 'I need time' }[choice];
+    const subject = 'Dear You · ' + endings[choice].subject;
     show(`<div class="game reply">
       <h1 id="title" tabindex="-1" aria-describedby="meaning-520">${endings[choice].compose}</h1>
       ${meaningNote}
@@ -2659,35 +2715,84 @@ function play(note, preview = false) {
       <label class="label" for="response">Your message (editable)</label>
       <textarea id="response" rows="4" dir="auto" maxlength="480"></textarea>
       <p class="fine" id="sending-info"></p>
-      <button class="button" id="send-reply">${icon('send')} ${preview ? 'Preview reply' : 'Send answer'}</button>
       <p id="status" class="feedback" role="status"></p>
-      <button class="link" id="again">Change my answer</button>
       <div id="fallback" hidden>
-        <textarea id="backup-text" readonly aria-label="Copyable reply" rows="3"></textarea>
-        <button class="link" id="copy">${icon('copy-icon')} Copy reply</button>
+        <p class="fine" id="manual-info">Open the draft and press Send in your email app. Your email address will be visible to <strong id="destination"></strong>.</p>
+        <a class="button" id="open-email" aria-describedby="manual-info">${icon('mail-icon')} Open email app</a>
+        <textarea id="backup-text" hidden readonly aria-label="Copyable reply" rows="3"></textarea>
+        <div class="links">
+          <button class="link" id="copy">${icon('copy-icon')} Copy reply</button>
+          <button class="link" id="manual-done" hidden>Done</button>
+        </div>
+        <p class="feedback" id="copy-status" role="status"></p>
       </div>
+      <button class="button" id="send-reply">${icon('send')} ${preview ? 'Preview reply' : 'Send answer'}</button>
+      <button class="link" id="again">Change my answer</button>
     </div>`);
     $('#recipient').textContent = note.from;
     $('#decision').textContent = label;
     $('#response').value = defaultText;
     $('#sending-info').textContent = preview
       ? 'Preview only. No email will be sent.'
-      : 'FormSubmit will email your answer and the text above to the sender. It keeps submissions for 30 days.';
+      : 'FormSubmit emails your answer and message to the sender. It keeps submissions for 30 days.';
     const send = $('#send-reply');
     const again = $('#again');
     const response = $('#response');
     const status = $('#status');
+    const fallback = $('#fallback');
     again.onclick = confess;
+
+    function offerEmailDraft(needsActivation) {
+      const open = $('#open-email');
+      const backup = $('#backup-text');
+      const done = $('#manual-done');
+      const feedback = $('#copy-status');
+      $('#destination').textContent = note.email;
+      status.textContent = needsActivation
+        ? 'The sender’s email still needs activation.'
+        : 'We couldn’t confirm sending. Your reply is still here.';
+      $('#sending-info').hidden = true;
+      send.className = 'link';
+      send.textContent = 'Retry automatic send';
+      fallback.hidden = false;
+      function updateDraft() {
+        const message = response.value.trim();
+        const text = label + (message ? '\n\n' + message : '');
+        backup.value = text;
+        backup.hidden = done.hidden = true;
+        feedback.textContent = '';
+        open.href = emailDraft(note.email, subject, text);
+      }
+      updateDraft();
+      response.oninput = updateDraft;
+      open.onclick = () => {
+        done.hidden = false;
+        feedback.textContent = 'If no app opened, copy your reply and send it in your chat.';
+      };
+      $('#copy').onclick = async () => {
+        backup.hidden = false;
+        const copied = await copyText(backup.value, backup);
+        backup.hidden = copied;
+        done.hidden = false;
+        feedback.textContent = copied
+          ? 'Copied! Paste your reply into your chat.'
+          : 'Copy the selected text into your chat.';
+      };
+      done.onclick = () => finishReply(choice, response.value.trim(), true);
+      open.focus({ preventScroll: true });
+      status.scrollIntoView({ block: 'center' });
+    }
+
     send.onclick = async () => {
       if (send.disabled) return;
       send.disabled = again.disabled = response.readOnly = true;
       const message = response.value.trim();
-      $('#fallback').hidden = true;
+      fallback.hidden = true;
       status.textContent = 'Sending your answer…';
       try {
         if (!preview) {
           await postEmail(note.email, {
-            _subject: 'Dear You · ' + endings[choice].subject,
+            _subject: subject,
             Answer: label,
             ...(message ? { message } : {}),
             'From Dear You': endings[choice].sender,
@@ -2698,22 +2803,7 @@ function play(note, preview = false) {
       } catch (err) {
         if (!send.isConnected) return;
         send.disabled = again.disabled = response.readOnly = false;
-        status.textContent =
-          err.message === 'Activation needed'
-            ? 'The sender still needs to activate their email. You can copy your reply instead.'
-            : 'We couldn’t confirm sending. Try again or copy your reply into your chat.';
-        $('#fallback').hidden = false;
-        const backup = $('#backup-text');
-        response.oninput = () => {
-          backup.value = label + '\n' + response.value.trim();
-        };
-        response.oninput();
-        $('#copy').onclick = async () => {
-          const copied = await copyText(backup.value, backup);
-          status.textContent = copied
-            ? 'Copied! Paste your reply in your chat.'
-            : 'Copy the selected text into your chat.';
-        };
+        offerEmailDraft(err.message === 'Activation needed');
       }
     };
   }
@@ -2846,8 +2936,8 @@ function instructions() {
     `<ol>
     <li>Sign your name and enter your reply email. Choose the wording, then edit the message, puzzles and theme.</li>
     <li>To use a picture, open <strong>Theme</strong>, pick <strong>My photo</strong>, then choose how it appears.</li>
-    <li>Choose <strong>Create link</strong>. The first time, activate FormSubmit in your inbox. Anyone with the link can see the note, photo and reply address.</li>
-    <li>Send the link privately. After solving the puzzles, they can send you a yes, no or “I need time” by email.</li>
+    <li>Choose <strong>Create link</strong> and then <strong>Copy link</strong>. Share it privately. Anyone with the link can see the note, photo and reply address.</li>
+    <li>For automatic replies, choose <strong>Send setup email</strong> once and activate FormSubmit in your inbox. If sending fails, they can still reply from their own email app.</li>
     <li><strong>Save HTML</strong> gives you an offline copy. Replies to that file use chat instead of email.</li>
     </ol>
     <button class="button" id="done">Got it</button>`,
@@ -3436,105 +3526,68 @@ function editTheme() {
   setupPhotoEditor(next, update);
 }
 
-// Cache only the last address fingerprint the sender explicitly marked as
-// activated. FormSubmit handles inbox confirmation. No message is stored here.
-const activationKey = 'dear-you:activated';
-let sessionEmail = '';
-async function emailTag(email) {
-  if (!globalThis.crypto?.subtle) return null;
-  const bytes = new TextEncoder().encode(email);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return btoa(String.fromCharCode(...new Uint8Array(digest)));
-}
+// Creating a link never contacts the email service. A photo upload is the only
+// network request needed before the sender can copy their link.
 async function createLink() {
-  let tag = null;
-  let known = sessionEmail === draft.email;
-  try {
-    tag = await emailTag(draft.email);
-    known ||= tag && localStorage.getItem(activationKey) === tag;
-  } catch {
-    /* Storage can be disabled in private browsing. */
-  }
-  if (known) showLink();
-  else setupEmail(tag);
+  const url = await prepareLink();
+  if (url) shareDialog(url, false);
 }
 
-function setupEmail(tag) {
-  const local = location.protocol === 'file:';
-  dialog(
-    'Connect your email',
-    `
-    <p>Replies go to <strong class="address"></strong> through FormSubmit. Activate this inbox once before sharing your link.</p>
-    <p class="fine">Use an address you own. Anyone with the note link can read it. FormSubmit keeps submissions for 30 days.</p>
-    <button class="button" id="activate">${icon('mail-icon')}${local ? 'Set up online' : 'Send activation email'}</button>
-    <p class="feedback" id="setup-status" role="status"></p>
-    <button class="link" id="confirmed">I’ve already activated this address</button>`,
-  );
-  modal.querySelector('.address').textContent = draft.email;
+function enableEmailSetup() {
   const activate = $('#activate');
-  const confirmed = $('#confirmed');
   const status = $('#setup-status');
+  const local = location.protocol === 'file:';
+  const address = draft.email;
+  $('#setup-address').textContent = address;
+  if (local) activate.textContent = 'Set up online';
   activate.onclick = async () => {
     if (local) {
       const url = await prepareLink('setup');
       if (url) location.assign(url);
       return;
     }
-    activate.disabled = confirmed.disabled = true;
+    activate.disabled = true;
     status.textContent = 'Requesting your setup email…';
     try {
-      await postEmail(draft.email, {
+      await postEmail(address, {
         _subject: 'Dear You · Email setup',
-        message:
-          'You requested this test to receive answers to your Dear You notes. If this reached your inbox, your email is ready.',
+        message: 'Your email is ready to receive answers to your Dear You notes.',
       });
-      if (!activate.isConnected) return;
       activate.hidden = true;
-      confirmed.className = 'button';
-      confirmed.textContent = 'I’ve activated it';
       status.textContent =
-        'Check your inbox and spam folder. Click Activate Form in the FormSubmit email, then come back here. If you got a test message instead, you’re already set.';
+        'Check your inbox and spam folder. Click Activate Form in the FormSubmit email. If you received a test message instead, you’re all set.';
     } catch {
       status.textContent =
-        'Couldn’t confirm the request. Check your inbox first, then try again if needed.';
-    } finally {
-      activate.disabled = confirmed.disabled = false;
+        'We couldn’t confirm setup. Check your inbox or try again later. Your link still works, and they can reply from their email app.';
+      activate.disabled = false;
     }
   };
-  confirmed.onclick = () => {
-    sessionEmail = draft.email;
-    try {
-      if (tag) localStorage.setItem(activationKey, tag);
-    } catch {}
-    modal.close();
-    showLink();
-  };
-}
-
-async function showLink() {
-  const url = await prepareLink();
-  if (url) shareDialog(url, false);
 }
 
 function shareDialog(url, appOnly) {
   const title = appOnly ? 'Share Dear You' : 'Your link is ready';
   const description = appOnly
     ? 'Invite a friend to make their own love note. Your draft stays here.'
-    : 'Send this link privately. Anyone with it can see your note, ' +
-      (draft.photo ? 'photo and ' : 'and ') +
-      'reply email.';
+    : 'Share privately. Anyone with this link can see your note' +
+      (draft.photo ? ', photo' : '') +
+      ' and reply email.';
   dialog(
     title,
     `
     <p>${description}</p>
     <input type="text" class="url" aria-label="${appOnly ? 'App link' : 'Your note link'}" id="url" readonly>
-    <button class="button" id="copy-link">${icon('copy-icon')} Copy link</button>
+    <button class="button" id="copy-link" autofocus>${icon('copy-icon')} Copy link</button>
+    <p class="feedback" id="link-status" role="status"></p>
     <div class="links">
       <button class="link" id="share-link">${icon('send')} Share link</button>
       <button class="link" id="done">Done</button>
     </div>
-    <p class="feedback" id="link-status" role="status"></p>
-    <button class="link setup-again" id="setup-again">Email setup</button>`,
+    ${appOnly ? '' : `<section id="email-setup" aria-label="Automatic email replies">
+      <p>Replies go to <strong id="setup-address"></strong></p>
+      <p class="fine">First time? Activate this address once with FormSubmit for automatic replies. If sending fails, they can use their email app.</p>
+      <button class="link" id="activate">${icon('mail-icon')} Send setup email</button>
+      <p class="feedback" id="setup-status" role="status"></p>
+    </section>`}`,
   );
   if (!appOnly) addDeletePhoto();
   const field = $('#url');
@@ -3556,14 +3609,7 @@ function shareDialog(url, appOnly) {
     }
   };
   $('#done').onclick = () => modal.close();
-  if (appOnly) {
-    $('#setup-again').remove();
-    return;
-  }
-  $('#setup-again').onclick = async () => {
-    modal.close();
-    setupEmail(await emailTag(draft.email).catch(() => null));
-  };
+  if (!appOnly) enableEmailSetup();
 }
 
 async function start() {

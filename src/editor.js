@@ -123,8 +123,8 @@ function instructions() {
     `<ol>
     <li>Sign your name and enter your reply email. Choose the wording, then edit the message, puzzles and theme.</li>
     <li>To use a picture, open <strong>Theme</strong>, pick <strong>My photo</strong>, then choose how it appears.</li>
-    <li>Choose <strong>Create link</strong>. The first time, activate FormSubmit in your inbox. Anyone with the link can see the note, photo and reply address.</li>
-    <li>Send the link privately. After solving the puzzles, they can send you a yes, no or “I need time” by email.</li>
+    <li>Choose <strong>Create link</strong> and then <strong>Copy link</strong>. Share it privately. Anyone with the link can see the note, photo and reply address.</li>
+    <li>For automatic replies, choose <strong>Send setup email</strong> once and activate FormSubmit in your inbox. If sending fails, they can still reply from their own email app.</li>
     <li><strong>Save HTML</strong> gives you an offline copy. Replies to that file use chat instead of email.</li>
     </ol>
     <button class="button" id="done">Got it</button>`,

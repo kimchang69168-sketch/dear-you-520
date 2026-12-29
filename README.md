@@ -26,10 +26,12 @@ Open [the local editor](http://127.0.0.1:5317/). Local links work on your device
 2. Choose **For her** or **For him** to set the nickname question. **Message** changes the confession. **Puzzles** accepts calculations with +, −, ×, ÷, decimals and parentheses. The editor checks that all three results are exactly 5, 2 and 0 in order.
 3. Choose **Theme** to pick Bunny, Bear, Love mail, Daisy or **My photo**. Set an accent color and a gingham, dotted or plain background. Saving a theme makes it independent of the wording.
 4. Try **Preview**. Each choice has a different ending. **Try another answer** takes you directly back to the question. Preview never sends email or uploads your picture. Return to the editor and choose **Create link**.
-5. For a new address, select **Send activation email**. Follow the confirmation from [FormSubmit](https://formsubmit.co/help), check spam if needed, then return to the same tab and choose **I’ve activated it**. Already activated on this site? You can skip the setup email.
-6. Copy or share the link in a private conversation. To repeat setup, click **Email setup** in the link dialog.
+5. Choose **Copy link** or **Share link** in the dialog. Keep it in a private conversation. Link creation works independently of the email service. If you chose a photo, wait for its upload to finish.
+6. For automatic replies, select **Send setup email** beneath your link once per address and site. Open the [FormSubmit](https://formsubmit.co/help) email and choose **Activate Form**. Check spam if needed. If you receive a test message instead, the address is already active. The downloaded editor offers **Set up online** first. You can use the same link even if setup fails.
 
-The recipient solves each puzzle in order, retrying until correct. They can choose **Yes**, **No**, or **I need time**, edit the optional note, then select **Send answer**. That action submits their selected answer, text and a separate encouraging message from Dear You to the sender through [FormSubmit’s email API](https://formsubmit.co/ajax-documentation). If the service cannot confirm submission, they can retry or copy the reply to chat. An accepted request does not guarantee inbox delivery.
+The recipient solves each puzzle in order, retrying until correct. They can choose **Yes**, **No**, or **I need time**, edit the optional note, then select **Send answer**. That action submits their selected answer, text and a separate encouraging message from Dear You to the sender through [FormSubmit’s email API](https://formsubmit.co/ajax-documentation). An accepted request does not guarantee inbox delivery.
+
+If the service is unavailable, needs activation or cannot confirm submission, **Open email app** prepares a draft with the destination, subject, selected answer and current message. Review it and press **Send** in your email app. Sending this way reveals your own email address to the sender. If there is no default mail app, choose **Copy reply** and paste it into chat. You can also retry automatic delivery. A timeout may mean the first request went through, so a second send could create a duplicate.
 
 ## Photo themes
 
@@ -48,7 +50,7 @@ Open [dist/index.html](dist/index.html) in a browser, downloading it first if yo
 ## Privacy and limitations
 
 - The editor is public. Shared links contain the whole note and reply email encoded in the URL fragment. Anyone with the link can read and forward them, including someone with access to the chat or browser history. Links do not expire and can’t be revoked. The puzzles are for fun.
-- The app has no database or inbox. It stores a fingerprint of the last address marked activated on this browser. This is a convenience, not proof of delivery or ownership. FormSubmit handles confirmation. Reloading the editor clears unsaved changes.
+- The app has no database or inbox. FormSubmit handles email confirmation. Creating a link never sends an email. Reloading the editor clears unsaved changes.
 - Email setup sends a test request to FormSubmit. Sending an answer shares the destination, chosen answer and optional text with FormSubmit. The photo, confession and puzzles are excluded. The [provider’s FAQ](https://formsubmit.co/help) states a 30-day retention period for submissions.
 - Web editors generate links for their own origin. Downloaded copies default to the live editor at `confess520.vercel.app` for link creation. Activate your reply email on the site you actually use.
 
@@ -86,7 +88,7 @@ node scripts/validate-artifact.mjs
 node tests/preview.mjs
 ```
 
-The optional browser tests use Python 3.10+, Playwright and an installed copy of Google Chrome. Set `BROWSER_CHANNEL=msedge` to use Microsoft Edge instead. Tests simulate the clipboard, share sheet and email service. They do not send any emails.
+The optional browser tests use Python 3.10+, Playwright and an installed copy of Google Chrome. Set `BROWSER_CHANNEL=msedge` to use Microsoft Edge instead. Tests simulate the clipboard, share sheet and email service. They inspect the backup email draft without launching a mail client or sending any emails.
 
 ```sh
 python -m pip install playwright

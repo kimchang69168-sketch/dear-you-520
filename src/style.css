@@ -98,7 +98,7 @@ button {
     transform 0.15s,
     box-shadow 0.15s;
 }
-button:focus-visible,
+:is(button, a):focus-visible,
 input[type='radio']:focus-visible + span {
   outline: 3px solid var(--focus);
   outline-offset: 4px;
@@ -674,7 +674,8 @@ dialog .link {
   font-size: 0.95rem;
   margin-top: 4px;
 }
-.postscript span[lang] {
+.postscript span[lang],
+#decision {
   white-space: nowrap;
 }
 .equation {
@@ -1259,8 +1260,27 @@ dialog .links .link {
 .url {
   margin-bottom: 18px;
 }
+#email-setup {
+  border-top: 2px dashed var(--stitch);
+  padding-top: 14px;
+  margin-top: 10px;
+  text-wrap: pretty;
+}
+#email-setup p {
+  margin: 0 0 6px;
+}
+#setup-address,
+#destination {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+#activate {
+  color: var(--focus);
+  margin-top: 0;
+}
 #setup-status:not(:empty) {
-  margin: 20px 0;
+  margin-top: 8px;
+  font-size: 0.92rem;
 }
 .setup-again {
   margin: 0;
@@ -1373,6 +1393,30 @@ dialog .links .link {
 }
 #backup-text {
   margin: 16px 0 8px;
+}
+#open-email {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  text-decoration: none;
+}
+#fallback .links {
+  margin-top: 12px;
+}
+#manual-info {
+  margin-top: 8px;
+}
+.reply #status:not(:empty) {
+  margin-bottom: 12px;
+}
+#send-reply.link,
+#send-reply.link + #again {
+  display: flex;
+  margin: 0 auto;
+}
+#send-reply.link {
+  color: var(--focus);
 }
 @media (max-height: 900px) {
   main:has(#compose) {

@@ -1,102 +1,65 @@
-// Cache only the last address fingerprint the sender explicitly marked as
-// activated. FormSubmit handles inbox confirmation. No message is stored here.
-const activationKey = 'dear-you:activated';
-let sessionEmail = '';
-async function emailTag(email) {
-  if (!globalThis.crypto?.subtle) return null;
-  const bytes = new TextEncoder().encode(email);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return btoa(String.fromCharCode(...new Uint8Array(digest)));
-}
+// Creating a link never contacts the email service. A photo upload is the only
+// network request needed before the sender can copy their link.
 async function createLink() {
-  let tag = null;
-  let known = sessionEmail === draft.email;
-  try {
-    tag = await emailTag(draft.email);
-    known ||= tag && localStorage.getItem(activationKey) === tag;
-  } catch {
-    /* Storage can be disabled in private browsing. */
-  }
-  if (known) showLink();
-  else setupEmail(tag);
+  const url = await prepareLink();
+  if (url) shareDialog(url, false);
 }
 
-function setupEmail(tag) {
-  const local = location.protocol === 'file:';
-  dialog(
-    'Connect your email',
-    `
-    <p>Replies go to <strong class="address"></strong> through FormSubmit. Activate this inbox once before sharing your link.</p>
-    <p class="fine">Use an address you own. Anyone with the note link can read it. FormSubmit keeps submissions for 30 days.</p>
-    <button class="button" id="activate">${icon('mail-icon')}${local ? 'Set up online' : 'Send activation email'}</button>
-    <p class="feedback" id="setup-status" role="status"></p>
-    <button class="link" id="confirmed">I’ve already activated this address</button>`,
-  );
-  modal.querySelector('.address').textContent = draft.email;
+function enableEmailSetup() {
   const activate = $('#activate');
-  const confirmed = $('#confirmed');
   const status = $('#setup-status');
+  const local = location.protocol === 'file:';
+  const address = draft.email;
+  $('#setup-address').textContent = address;
+  if (local) activate.textContent = 'Set up online';
   activate.onclick = async () => {
     if (local) {
       const url = await prepareLink('setup');
       if (url) location.assign(url);
       return;
     }
-    activate.disabled = confirmed.disabled = true;
+    activate.disabled = true;
     status.textContent = 'Requesting your setup email…';
     try {
-      await postEmail(draft.email, {
+      await postEmail(address, {
         _subject: 'Dear You · Email setup',
-        message:
-          'You requested this test to receive answers to your Dear You notes. If this reached your inbox, your email is ready.',
+        message: 'Your email is ready to receive answers to your Dear You notes.',
       });
-      if (!activate.isConnected) return;
       activate.hidden = true;
-      confirmed.className = 'button';
-      confirmed.textContent = 'I’ve activated it';
       status.textContent =
-        'Check your inbox and spam folder. Click Activate Form in the FormSubmit email, then come back here. If you got a test message instead, you’re already set.';
+        'Check your inbox and spam folder. Click Activate Form in the FormSubmit email. If you received a test message instead, you’re all set.';
     } catch {
       status.textContent =
-        'Couldn’t confirm the request. Check your inbox first, then try again if needed.';
-    } finally {
-      activate.disabled = confirmed.disabled = false;
+        'We couldn’t confirm setup. Check your inbox or try again later. Your link still works, and they can reply from their email app.';
+      activate.disabled = false;
     }
   };
-  confirmed.onclick = () => {
-    sessionEmail = draft.email;
-    try {
-      if (tag) localStorage.setItem(activationKey, tag);
-    } catch {}
-    modal.close();
-    showLink();
-  };
-}
-
-async function showLink() {
-  const url = await prepareLink();
-  if (url) shareDialog(url, false);
 }
 
 function shareDialog(url, appOnly) {
   const title = appOnly ? 'Share Dear You' : 'Your link is ready';
   const description = appOnly
     ? 'Invite a friend to make their own love note. Your draft stays here.'
-    : 'Send this link privately. Anyone with it can see your note, ' +
-      (draft.photo ? 'photo and ' : 'and ') +
-      'reply email.';
+    : 'Share privately. Anyone with this link can see your note' +
+      (draft.photo ? ', photo' : '') +
+      ' and reply email.';
   dialog(
     title,
     `
     <p>${description}</p>
     <input type="text" class="url" aria-label="${appOnly ? 'App link' : 'Your note link'}" id="url" readonly>
-    <button class="button" id="copy-link">${icon('copy-icon')} Copy link</button>
+    <button class="button" id="copy-link" autofocus>${icon('copy-icon')} Copy link</button>
+    <p class="feedback" id="link-status" role="status"></p>
     <div class="links">
       <button class="link" id="share-link">${icon('send')} Share link</button>
       <button class="link" id="done">Done</button>
     </div>
-    <p class="feedback" id="link-status" role="status"></p>
-    <button class="link setup-again" id="setup-again">Email setup</button>`,
+    ${appOnly ? '' : `<section id="email-setup" aria-label="Automatic email replies">
+      <p>Replies go to <strong id="setup-address"></strong></p>
+      <p class="fine">First time? Activate this address once with FormSubmit for automatic replies. If sending fails, they can use their email app.</p>
+      <button class="link" id="activate">${icon('mail-icon')} Send setup email</button>
+      <p class="feedback" id="setup-status" role="status"></p>
+    </section>`}`,
   );
   if (!appOnly) addDeletePhoto();
   const field = $('#url');
@@ -118,14 +81,7 @@ function shareDialog(url, appOnly) {
     }
   };
   $('#done').onclick = () => modal.close();
-  if (appOnly) {
-    $('#setup-again').remove();
-    return;
-  }
-  $('#setup-again').onclick = async () => {
-    modal.close();
-    setupEmail(await emailTag(draft.email).catch(() => null));
-  };
+  if (!appOnly) enableEmailSetup();
 }
 
 async function start() {

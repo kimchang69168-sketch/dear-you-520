@@ -254,7 +254,7 @@ function play(note, preview = false) {
     <p>In Mandarin, 520 (<span lang="zh-Latn">wǔ èr líng</span>) sounds a little like <span lang="zh">我爱你</span> (<span lang="zh-Latn">wǒ ài nǐ</span>).</p>
   </aside>`;
 
-  function finishReply(choice, message) {
+  function finishReply(choice, message, manual = false) {
     const ending = endings[choice];
     show(`<div class="game finale ${choice}">
       <svg class="keepsake" aria-hidden="true"><use href="#${ending.symbol}"/></svg>
@@ -268,7 +268,9 @@ function play(note, preview = false) {
     $('#comfort').textContent = preview ? ending.sender : ending.reader;
     $('#result').textContent = preview
       ? 'Preview only. No email was sent.'
-      : 'Answer submitted for ' + note.from + ' via FormSubmit.';
+      : manual
+        ? 'Check your email or chat app to make sure your reply went through.'
+        : 'FormSubmit accepted your reply for ' + note.from + '.';
     if (preview) {
       $('#their-words').textContent = message || ending.subject;
       $('#another').onclick = confess;
@@ -340,6 +342,7 @@ function play(note, preview = false) {
 
   function emailReply(choice, defaultText) {
     const label = { yes: 'Yes', no: 'No', time: 'I need time' }[choice];
+    const subject = 'Dear You · ' + endings[choice].subject;
     show(`<div class="game reply">
       <h1 id="title" tabindex="-1" aria-describedby="meaning-520">${endings[choice].compose}</h1>
       ${meaningNote}
@@ -347,35 +350,84 @@ function play(note, preview = false) {
       <label class="label" for="response">Your message (editable)</label>
       <textarea id="response" rows="4" dir="auto" maxlength="480"></textarea>
       <p class="fine" id="sending-info"></p>
-      <button class="button" id="send-reply">${icon('send')} ${preview ? 'Preview reply' : 'Send answer'}</button>
       <p id="status" class="feedback" role="status"></p>
-      <button class="link" id="again">Change my answer</button>
       <div id="fallback" hidden>
-        <textarea id="backup-text" readonly aria-label="Copyable reply" rows="3"></textarea>
-        <button class="link" id="copy">${icon('copy-icon')} Copy reply</button>
+        <p class="fine" id="manual-info">Open the draft and press Send in your email app. Your email address will be visible to <strong id="destination"></strong>.</p>
+        <a class="button" id="open-email" aria-describedby="manual-info">${icon('mail-icon')} Open email app</a>
+        <textarea id="backup-text" hidden readonly aria-label="Copyable reply" rows="3"></textarea>
+        <div class="links">
+          <button class="link" id="copy">${icon('copy-icon')} Copy reply</button>
+          <button class="link" id="manual-done" hidden>Done</button>
+        </div>
+        <p class="feedback" id="copy-status" role="status"></p>
       </div>
+      <button class="button" id="send-reply">${icon('send')} ${preview ? 'Preview reply' : 'Send answer'}</button>
+      <button class="link" id="again">Change my answer</button>
     </div>`);
     $('#recipient').textContent = note.from;
     $('#decision').textContent = label;
     $('#response').value = defaultText;
     $('#sending-info').textContent = preview
       ? 'Preview only. No email will be sent.'
-      : 'FormSubmit will email your answer and the text above to the sender. It keeps submissions for 30 days.';
+      : 'FormSubmit emails your answer and message to the sender. It keeps submissions for 30 days.';
     const send = $('#send-reply');
     const again = $('#again');
     const response = $('#response');
     const status = $('#status');
+    const fallback = $('#fallback');
     again.onclick = confess;
+
+    function offerEmailDraft(needsActivation) {
+      const open = $('#open-email');
+      const backup = $('#backup-text');
+      const done = $('#manual-done');
+      const feedback = $('#copy-status');
+      $('#destination').textContent = note.email;
+      status.textContent = needsActivation
+        ? 'The sender’s email still needs activation.'
+        : 'We couldn’t confirm sending. Your reply is still here.';
+      $('#sending-info').hidden = true;
+      send.className = 'link';
+      send.textContent = 'Retry automatic send';
+      fallback.hidden = false;
+      function updateDraft() {
+        const message = response.value.trim();
+        const text = label + (message ? '\n\n' + message : '');
+        backup.value = text;
+        backup.hidden = done.hidden = true;
+        feedback.textContent = '';
+        open.href = emailDraft(note.email, subject, text);
+      }
+      updateDraft();
+      response.oninput = updateDraft;
+      open.onclick = () => {
+        done.hidden = false;
+        feedback.textContent = 'If no app opened, copy your reply and send it in your chat.';
+      };
+      $('#copy').onclick = async () => {
+        backup.hidden = false;
+        const copied = await copyText(backup.value, backup);
+        backup.hidden = copied;
+        done.hidden = false;
+        feedback.textContent = copied
+          ? 'Copied! Paste your reply into your chat.'
+          : 'Copy the selected text into your chat.';
+      };
+      done.onclick = () => finishReply(choice, response.value.trim(), true);
+      open.focus({ preventScroll: true });
+      status.scrollIntoView({ block: 'center' });
+    }
+
     send.onclick = async () => {
       if (send.disabled) return;
       send.disabled = again.disabled = response.readOnly = true;
       const message = response.value.trim();
-      $('#fallback').hidden = true;
+      fallback.hidden = true;
       status.textContent = 'Sending your answer…';
       try {
         if (!preview) {
           await postEmail(note.email, {
-            _subject: 'Dear You · ' + endings[choice].subject,
+            _subject: subject,
             Answer: label,
             ...(message ? { message } : {}),
             'From Dear You': endings[choice].sender,
@@ -386,22 +438,7 @@ function play(note, preview = false) {
       } catch (err) {
         if (!send.isConnected) return;
         send.disabled = again.disabled = response.readOnly = false;
-        status.textContent =
-          err.message === 'Activation needed'
-            ? 'The sender still needs to activate their email. You can copy your reply instead.'
-            : 'We couldn’t confirm sending. Try again or copy your reply into your chat.';
-        $('#fallback').hidden = false;
-        const backup = $('#backup-text');
-        response.oninput = () => {
-          backup.value = label + '\n' + response.value.trim();
-        };
-        response.oninput();
-        $('#copy').onclick = async () => {
-          const copied = await copyText(backup.value, backup);
-          status.textContent = copied
-            ? 'Copied! Paste your reply in your chat.'
-            : 'Copy the selected text into your chat.';
-        };
+        offerEmailDraft(err.message === 'Activation needed');
       }
     };
   }

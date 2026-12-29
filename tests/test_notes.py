@@ -5,6 +5,7 @@ import subprocess
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import parse_qs, unquote, urlsplit
 import unittest
 
 from playwright.sync_api import sync_playwright
@@ -129,7 +130,7 @@ class Notes(unittest.TestCase):
         page.click("#share-app")
         public = "https://confess520.vercel.app/"
         self.assertEqual(page.input_value("#url"), public)
-        self.assertFalse(page.is_visible("#setup-again"))
+        self.assertFalse(page.is_visible("#email-setup"))
         page.click("#copy-link")
         self.assertEqual(page.evaluate("window.copied"), public)
         page.click("#done")
@@ -290,17 +291,19 @@ class Notes(unittest.TestCase):
         page.click('[data-pattern="plain"]')
         page.click("#apply-theme")
         page.click("#compose [type=submit]")
+        url = page.input_value("#url")
+        self.assertTrue(url.startswith(host + "#note="))
+        self.assertTrue(page.is_visible("#copy-link"))
+        self.assertEqual(page.inner_text("#setup-address"), "letters+520@example.com")
+        page.click("#copy-link")
+        self.assertEqual(url, page.evaluate("window.copied"))
         self.assertEqual(len(calls), 0)
         page.click("#activate")
         page.wait_for_selector("#activate", state="hidden")
         self.assertEqual(len(calls), 1)
         self.assertNotIn("Answer", calls[0][1])
         self.assertNotIn("Hi!", str(calls))
-        page.click("#confirmed")
-        page.click("#copy-link")
-        url = page.input_value("#url")
-        self.assertEqual(url, page.evaluate("window.copied"))
-        self.assertTrue(url.startswith(host + "#note="))
+        self.assertEqual(page.input_value("#url"), url)
         page.click("#done")
         page.click("#compose [type=submit]")
         self.assertTrue(page.is_visible("#url"))
@@ -326,7 +329,13 @@ class Notes(unittest.TestCase):
         page.wait_for_selector("#fallback")
         self.check_reply_note()
         self.assertIn("couldn’t confirm", page.inner_text("#status"))
+        self.assertTrue(page.is_visible("#open-email"))
+        self.assertFalse(page.is_visible("#result"))
         page.fill("#response", "Thank you for telling me.")
+        self.assertEqual(
+            parse_qs(urlsplit(page.get_attribute("#open-email", "href")).query)["body"],
+            ["No\r\n\r\nThank you for telling me."],
+        )
         page.click("#send-reply")
         page.wait_for_selector("#result")
         self.assertIn("I love you", page.inner_text("#meaning-520"))
@@ -344,6 +353,98 @@ class Notes(unittest.TestCase):
         self.assertIn("incomplete", page.inner_text("#title"))
         self.assertEqual(len(calls), 3)
 
+
+    def test_outage_and_email_drafts(self):
+        page = self.page
+        host = "https://confess520.vercel.app/"
+        app = Path(__file__).resolve().parents[1] / "dist" / "index.html"
+        page.remove_listener("request", self.request_listener)
+        calls = []
+
+        def intercept(route):
+            req = route.request
+            if req.url == host:
+                return route.fulfill(path=app, content_type="text/html; charset=utf-8")
+            if not req.url.startswith("https://formsubmit.co/ajax/"):
+                self.network.append(req.url)
+                return route.abort()
+            headers = {"Access-Control-Allow-Origin": "*",
+                       "Access-Control-Allow-Methods": "POST",
+                       "Access-Control-Allow-Headers": "content-type"}
+            if req.method == "OPTIONS":
+                return route.fulfill(status=204, headers=headers)
+            fields = json.loads(req.post_data)
+            calls.append(fields)
+            if fields.get("Answer") == "No":
+                return route.fulfill(headers=headers, json={
+                    "success": "true", "message": "Please activate your form."
+                })
+            if fields.get("Answer") == "I need time":
+                return route.abort("failed")
+            return route.fulfill(status=521, headers=headers, body="error code: 521")
+
+        page.route("**/*", intercept)
+        page.goto(host)
+        page.fill("#from", "Jamie")
+        address = "letters+520@example.invalid"
+        page.fill("#email", address)
+        page.click("#compose [type=submit]")
+        self.assertEqual(calls, [])
+        url = page.input_value("#url")
+        self.assertTrue(url.startswith(host + "#note="))
+        self.assertEqual(page.evaluate("document.activeElement.id"), "copy-link")
+        page.click("#activate")
+        page.wait_for_function("document.querySelector('#setup-status').textContent.includes('still works')")
+        page.click("#copy-link")
+        self.assertEqual(page.evaluate("window.copied"), url)
+        self.assertEqual(len(calls), 1)
+        page.goto("about:blank")
+        page.goto(url)
+        self.solve()
+        page.fill("#nickname", "Honey")
+        page.click(".game button")
+        page.set_viewport_size({"width": 320, "height": 640})
+
+        for choice, label in (("yes", "Yes"), ("no", "No"), ("time", "I need time")):
+            page.click("#" + choice)
+            self.assertFalse(page.is_visible("#fallback"))
+            page.click("#send-reply")
+            page.wait_for_selector("#open-email")
+            self.assertFalse(page.is_visible("#result"))
+            self.assertEqual(page.inner_text("#destination"), address)
+            self.assertEqual(calls[-1]["Answer"], label)
+            if choice == "no":
+                self.assertIn("activation", page.inner_text("#status"))
+            else:
+                self.assertIn("couldn’t confirm", page.inner_text("#status"))
+            self.check_reply_note()
+            page.fill("#response", "")
+            blank_url = urlsplit(page.get_attribute("#open-email", "href"))
+            self.assertEqual(parse_qs(blank_url.query)["body"], [label])
+            text = "💌 明 & 5+2=7? #1\nPlease keep this private &bcc=x@example.invalid"
+            page.fill("#response", text)
+            draft = urlsplit(page.get_attribute("#open-email", "href"))
+            self.assertEqual(draft.scheme, "mailto")
+            self.assertEqual(unquote(draft.path), address)
+            self.assertEqual(draft.fragment, "")
+            self.assertEqual(parse_qs(draft.query), {
+                "subject": [calls[-1]["_subject"]],
+                "body": [label + "\r\n\r\n" + text.replace("\n", "\r\n")],
+            })
+            # Exercise the click while preventing any external mail application from opening.
+            page.locator("#open-email").evaluate(
+                "a => a.addEventListener('click', e => e.preventDefault())"
+            )
+            page.click("#open-email")
+            self.assertTrue(page.is_visible("#manual-done"))
+            self.assertFalse(page.is_visible("#result"))
+            page.click("#copy")
+            self.assertEqual(page.evaluate("window.copied"), label + "\n\n" + text)
+            if choice != "time":
+                page.click("#again")
+        page.click("#manual-done")
+        self.assertNotIn("FormSubmit accepted", page.inner_text("#result"))
+        self.assertEqual(len(calls), 4)
 
     def test_photo_theme_offline_and_all_preview_endings(self):
         page = self.page
@@ -419,9 +520,8 @@ class Notes(unittest.TestCase):
         page.set_input_files("#photo-file", root / "docs/artwork/bunny.png")
         page.wait_for_selector("#photo-settings")
         page.click("#apply-theme")
-        page.click("#compose [type=submit]")
         with page.expect_response(host + "photos") as response:
-            page.click("#confirmed")
+            page.click("#compose [type=submit]")
         self.assertEqual(201,response.value.status)
         url = page.input_value("#url")
         self.assertLess(len(url), 1000)
