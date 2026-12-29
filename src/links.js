@@ -130,6 +130,12 @@ function shareDialog(url, appOnly) {
 
 async function start() {
   const hash = location.hash.slice(1);
+  // Keep old personal links on the domain where the sender activated email.
+  const previousHosts = ['xo520.vercel.app', 'dear-you-little-post.h-shnde-2790.chatgpt.site'];
+  if (!hash && previousHosts.includes(location.hostname)) {
+    location.replace('https://confess520.vercel.app/');
+    return;
+  }
   if (!hash) return editor();
   try {
     const match = /^(note|setup)=(.+)$/.exec(hash);

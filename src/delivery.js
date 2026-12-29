@@ -3,7 +3,7 @@
 // Use the site hosting this copy, including local preview and independent forks.
 // Downloaded editors still need a public destination for links.
 const hostedEditor =
-  location.protocol === 'file:' ? 'https://xo520.vercel.app/' : location.origin + '/';
+  location.protocol === 'file:' ? 'https://confess520.vercel.app/' : location.origin + '/';
 const palettes = { her: '#ff91a9', him: '#91caff', mail: '#c5a1fa', flower: '#89d9b4' };
 const patterns = ['checks', 'dots', 'plain'];
 

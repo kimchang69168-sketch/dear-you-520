@@ -173,8 +173,9 @@ function play(note, preview = false) {
     const pronoun = note.to === 'her' ? 'him' : 'her';
     show(`<form class="game" autocomplete="off">
       ${progress(3)}
-      <h1 id="title" tabindex="-1">Just curious…</h1>
-      <p class="lead" id="nickname-question">If you had a ${partner}, what cute little nickname would you give ${pronoun}?</p>
+      <h1 id="title" class="teaser" tabindex="-1" aria-describedby="hint-520">Wanna know what 520 means?</h1>
+      <p id="hint-520">I’ll tell you at the very end ♡</p>
+      <p class="lead" id="nickname-question">But first… if you had a ${partner}, what cute nickname would you give ${pronoun}?</p>
       <div class="field"><input id="nickname" type="text" maxlength="36" placeholder="Babe, Mochi, Sunshine…" aria-labelledby="nickname-question" aria-describedby="error" dir="auto"></div>
       <p class="error" role="alert" id="error"></p>
       <button class="button">${icon('open')} Open my note</button>
@@ -248,6 +249,14 @@ function play(note, preview = false) {
     },
   };
 
+  function revealMeaning(after) {
+    if (!after.isConnected || $('#meaning-520')) return;
+    after.insertAdjacentHTML(
+      'afterend',
+      '<p id="meaning-520" role="status">P.S. 520 means <strong>“I love you” ♡</strong></p>',
+    );
+  }
+
   function finishReply(choice, message) {
     const ending = endings[choice];
     show(`<div class="game finale ${choice}">
@@ -259,6 +268,7 @@ function play(note, preview = false) {
       ${preview ? '<button class="button" id="another">Try another answer</button>' : ''}
     </div>`);
     $('#comfort').textContent = preview ? ending.sender : ending.reader;
+    revealMeaning($('#comfort'));
     $('#result').textContent = preview
       ? 'Preview only. No email was sent.'
       : 'Answer submitted for ' + note.from + ' via FormSubmit.';
@@ -316,6 +326,7 @@ function play(note, preview = false) {
       status.textContent = '';
       try {
         await navigator.share({ text: response.value.trim() });
+        revealMeaning(status);
       } catch (err) {
         if (err.name !== 'AbortError') status.textContent = 'Try copying your reply instead.';
       }
@@ -323,6 +334,7 @@ function play(note, preview = false) {
     copy.onclick = async () => {
       if (!ready()) return;
       const copied = await copyText(response.value.trim(), response);
+      if (copied) revealMeaning(status);
       status.textContent = copied
         ? 'Copied! Paste it into your chat.'
         : 'Select and copy the text above, then paste it into your chat.';
@@ -388,7 +400,9 @@ function play(note, preview = false) {
         };
         response.oninput();
         $('#copy').onclick = async () => {
-          status.textContent = (await copyText(backup.value, backup))
+          const copied = await copyText(backup.value, backup);
+          if (copied) revealMeaning(status);
+          status.textContent = copied
             ? 'Copied! Paste your reply in your chat.'
             : 'Copy the selected text into your chat.';
         };

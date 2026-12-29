@@ -647,6 +647,28 @@ dialog .link {
 .progress .current {
   color: var(--light);
 }
+.teaser {
+  font-size: clamp(1.65rem, 7vw, 2rem);
+}
+#hint-520 {
+  color: var(--focus);
+  font-weight: 850;
+  margin: 8px 0 20px;
+}
+#meaning-520 {
+  margin: 16px auto;
+  padding: 13px 8px;
+  background: var(--wash);
+  border-block: 2px dashed var(--stitch);
+  font-size: 1.04rem;
+  text-wrap: balance;
+  animation: appear 0.35s ease-out;
+}
+#meaning-520 strong {
+  color: var(--focus);
+  white-space: nowrap;
+  font-weight: 900;
+}
 .equation {
   display: flex;
   align-items: center;

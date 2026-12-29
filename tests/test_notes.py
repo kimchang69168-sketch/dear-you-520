@@ -74,6 +74,7 @@ class Notes(unittest.TestCase):
     def solve(self, retry=False):
         page = self.page
         for position, right in enumerate("520"):
+            self.assertFalse(page.is_visible("#hint-520"))
             if retry:
                 for wrong in ["", " ", "99", right + "!", "1"]:
                     page.fill("#answer", wrong)
@@ -84,6 +85,9 @@ class Notes(unittest.TestCase):
             page.fill("#answer", right)
             page.press("#answer", "Enter")
         self.assertEqual("".join(page.locator(".solved b").all_inner_texts()), "520")
+        self.assertIn("520 means", page.inner_text("#title"))
+        self.assertIn("very end", page.inner_text("#hint-520"))
+        self.assertNotIn("I love you", page.inner_text("#panel"))
 
     def test_name_preview_and_editor(self):
         page = self.page
@@ -113,7 +117,7 @@ class Notes(unittest.TestCase):
         page.fill("#from", "Private draft")
         page.fill("#email", "private@example.invalid")
         page.click("#share-app")
-        public = "https://xo520.vercel.app/"
+        public = "https://confess520.vercel.app/"
         self.assertEqual(page.input_value("#url"), public)
         self.assertFalse(page.is_visible("#setup-again"))
         page.click("#copy-link")
@@ -151,6 +155,7 @@ class Notes(unittest.TestCase):
         page.fill("#response", "Testing my own reply")
         page.click("#copy")
         self.assertEqual(page.evaluate("window.copied"), "Testing my own reply")
+        self.assertIn("I love you", page.inner_text("#meaning-520"))
         page.click("#share")
         self.assertEqual(page.evaluate("window.shared"), "Testing my own reply")
 
@@ -227,7 +232,7 @@ class Notes(unittest.TestCase):
 
     def test_shared_link_email_and_failure_recovery(self):
         page = self.page
-        host = "https://xo520.vercel.app/"
+        host = "https://confess520.vercel.app/"
         app = Path(__file__).resolve().parents[1] / "dist" / "index.html"
         calls = []
         self.network.clear()
@@ -310,6 +315,7 @@ class Notes(unittest.TestCase):
         page.fill("#response", "Thank you for telling me.")
         page.click("#send-reply")
         page.wait_for_selector("#result")
+        self.assertIn("I love you", page.inner_text("#meaning-520"))
         self.assertEqual(len(calls), 3)
         address, fields = calls[-1]
         self.assertEqual(address, "https://formsubmit.co/ajax/letters%2B520@example.com")
@@ -357,8 +363,10 @@ class Notes(unittest.TestCase):
             page.click("#" + choice)
             page.click("#send-reply")
             self.assertIn(words, page.inner_text("#comfort"))
+            self.assertIn("I love you", page.inner_text("#meaning-520"))
             self.assertIn("No email", page.inner_text("#result"))
             page.click("#another")
+            self.assertFalse(page.is_visible("#meaning-520"))
         page.click("#back")
         with page.expect_download() as dl:
             page.click("#offline")

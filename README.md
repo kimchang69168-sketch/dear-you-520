@@ -1,10 +1,10 @@
 # Dear You
 
-[**Open Dear You 💌**](https://xo520.vercel.app/) · [Download the offline app](https://github.com/kimchang69168-sketch/dear-you-520/releases/latest/download/Dear-You.html) · [Download source](https://github.com/kimchang69168-sketch/dear-you-520/archive/refs/heads/main.zip)
+[**Open Dear You 💌**](https://confess520.vercel.app/) · [Download the offline app](https://github.com/kimchang69168-sketch/dear-you-520/releases/latest/download/Dear-You.html) · [Download source](https://github.com/kimchang69168-sketch/dear-you-520/archive/refs/heads/main.zip)
 
-Make a personalized love note. Three math problems reveal **5, 2, 0**. The recipient picks a nickname, opens the confession, and answers **Will you be mine?**
+Make a personalized love note. Three math problems reveal **5, 2, 0**. The recipient gets a hint about the numbers, picks a nickname, opens the confession, and answers **Will you be mine?** The meaning of 520 appears after the reply.
 
-To share the blank editor, use the paper plane in the header or send **https://xo520.vercel.app/**. Use **Create link** for a personal note. Keep everything after the `#` when sending that link.
+To share the blank editor, use the paper plane in the header or send **https://confess520.vercel.app/**. Use **Create link** for a personal note. Keep everything after the `#` when sending that link.
 
 ## Run it yourself
 
@@ -50,7 +50,7 @@ Open [dist/index.html](dist/index.html) in a browser, downloading it first if yo
 - The editor is public. Shared links contain the whole note and reply email encoded in the URL fragment. Anyone with the link can read and forward them, including someone with access to the chat or browser history. Links do not expire and can’t be revoked. The puzzles are for fun.
 - The app has no database or inbox. It stores a fingerprint of the last address marked activated on this browser. This is a convenience, not proof of delivery or ownership. FormSubmit handles confirmation. Reloading the editor clears unsaved changes.
 - Email setup sends a test request to FormSubmit. Sending an answer shares the destination, chosen answer and optional text with FormSubmit. The photo, confession and puzzles are excluded. The [provider’s FAQ](https://formsubmit.co/help) states a 30-day retention period for submissions.
-- Web editors generate links for their own origin. Downloaded copies default to the live editor at `xo520.vercel.app` for link creation. Activate your reply email on the site you actually use.
+- Web editors generate links for their own origin. Downloaded copies default to the live editor at `confess520.vercel.app` for link creation. Activate your reply email on the site you actually use.
 
 ## Source
 
