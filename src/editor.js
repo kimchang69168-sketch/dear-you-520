@@ -7,7 +7,6 @@ const defaultMessage = 'You’re my favorite reason to smile.';
 const draft = {
   to: 'her',
   from: '',
-  email: '',
   message: defaultMessage,
   mascot: 'her',
   color: palettes.her,
@@ -35,8 +34,11 @@ function editor(returning = false) {
     <p class="lead">Three little puzzles. One big question.</p>
     <label class="label" for="from">Your name</label>
     <div class="name">${icon('person')}<input type="text" id="from" placeholder="Your name or nickname" maxlength="36" dir="auto" aria-describedby="error"></div>
-    <div class="email-label"><label class="label" for="email">Reply email</label><small>For shared links</small></div>
-    <div class="name">${icon('mail-icon')}<input type="email" id="email" autocomplete="email" placeholder="you@example.com" maxlength="254" aria-describedby="error"></div>
+    <div class="email-label"><span class="label" id="inbox-label">Reply email</span><small>For shared links</small></div>
+    <button type="button" id="inbox" aria-labelledby="inbox-label inbox-state inbox-action">
+      ${icon('mail-icon')}<span id="inbox-state"></span><span id="inbox-action"></span>
+    </button>
+    <p id="inbox-feedback" class="feedback" role="status"></p>
     <p class="error" id="error" role="alert"></p>
     <fieldset>
       <legend>Who’s it for?</legend>
@@ -62,8 +64,8 @@ function editor(returning = false) {
   const form = $('#compose');
   const name = $('#from');
   name.value = draft.from;
-  const email = $('#email');
-  email.value = draft.email;
+  updateInbox();
+  $('#inbox').onclick = () => connectInbox(false);
   form.noValidate = true;
   form.elements.to.value = draft.to;
   form.onchange = (event) => {
@@ -86,7 +88,6 @@ function editor(returning = false) {
   };
   $('#preview').onclick = () => {
     draft.from = name.value.trim();
-    draft.email = email.value.trim();
     back.hidden = false;
     guide.hidden = true;
     $('#share-app').hidden = true;
@@ -102,9 +103,6 @@ function editor(returning = false) {
       error(name, 'Add your name so they know who it’s from.');
       return;
     }
-    draft.email = email.value.trim();
-    if (!validAddress(draft.email))
-      return error(email, 'Enter your email to receive their answer.');
     createLink();
   };
 }
@@ -121,10 +119,10 @@ function instructions() {
   dialog(
     'How it works',
     `<ol>
-    <li>Sign your name and enter your reply email. Choose the wording, then edit the message, puzzles and theme.</li>
+    <li>Sign your name. Choose <strong>Connect inbox</strong> and get a free SilentForms key by verifying your email. Paste the public form key and check your test email.</li>
+    <li>Choose the wording, then edit the message, puzzles and theme.</li>
     <li>To use a picture, open <strong>Theme</strong>, pick <strong>My photo</strong>, then choose how it appears.</li>
-    <li>Choose <strong>Create link</strong> and then <strong>Copy link</strong>. Share it privately. Anyone with the link can see the note, photo and reply address.</li>
-    <li>For automatic replies, choose <strong>Send setup email</strong> once and activate FormSubmit in your inbox. If sending fails, they can still reply from their own email app.</li>
+    <li>Choose <strong>Create link</strong> and then <strong>Copy link</strong>. Share it privately. They can send an answer right here. Only add a backup email if you want them to see that address.</li>
     <li><strong>Save HTML</strong> gives you an offline copy. Replies to that file use chat instead of email.</li>
     </ol>
     <button class="button" id="done">Got it</button>`,
@@ -173,7 +171,7 @@ function renderLetter() {
         : '';
     })
     .join('\n');
-  const payload = JSON.stringify({ ...draft, email: '' })
+  const payload = JSON.stringify(draft)
     .replaceAll('<', '\\u003c')
     .replaceAll('>', '\\u003e')
     .replaceAll('&', '\\u0026');

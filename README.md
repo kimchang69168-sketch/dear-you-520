@@ -22,16 +22,19 @@ Open [the local editor](http://127.0.0.1:5317/). Local links work on your device
 
 ## Share a link with email replies
 
-1. Enter your name and **Reply email**. Use an inbox you control.
+1. Enter your name and choose **Connect inbox**. [Get a free SilentForms key](https://silentforms.com/get-access-key) with your email, open the confirmation link in your inbox and paste the public form key into Dear You. Choose **Send test & connect**. Check your inbox for the test before sharing. Leave **Remember on this device** checked on your own device to skip setup next time.
 2. Choose **For her** or **For him** to set the nickname question. **Message** changes the confession. **Puzzles** accepts calculations with +, −, ×, ÷, decimals and parentheses. The editor checks that all three results are exactly 5, 2 and 0 in order.
 3. Choose **Theme** to pick Bunny, Bear, Love mail, Daisy or **My photo**. Set an accent color and a gingham, dotted or plain background. Saving a theme makes it independent of the wording.
 4. Try **Preview**. Each choice has a different ending. **Try another answer** takes you directly back to the question. Preview never sends email or uploads your picture. Return to the editor and choose **Create link**.
-5. Choose **Copy link** or **Share link** in the dialog. Keep it in a private conversation. Link creation works independently of the email service. If you chose a photo, wait for its upload to finish.
-6. For automatic replies, select **Send setup email** beneath your link once per address and site. Open the [FormSubmit](https://formsubmit.co/help) email and choose **Activate Form**. Check spam if needed. If you receive a test message instead, the address is already active. The downloaded editor offers **Set up online** first. You can use the same link even if setup fails.
+5. Choose **Copy link** or **Share link** in the dialog. Keep it in a private conversation. Once connected, you can create as many links as you like without another test email. If you chose a photo, wait for its upload to finish.
 
-The recipient solves each puzzle in order, retrying until correct. They can choose **Yes**, **No**, or **I need time**, edit the optional note, then select **Send answer**. That action submits their selected answer, text and a separate encouraging message from Dear You to the sender through [FormSubmit’s email API](https://formsubmit.co/ajax-documentation). An accepted request does not guarantee inbox delivery.
+The recipient solves the puzzles, chooses **Yes**, **No**, or **I need time**, edits the optional message and taps **Send answer**. The app submits their answer, message and a separate encouraging note to [SilentForms](https://silentforms.com/docs) for email delivery. They stay in the app and need no email account.
 
-If the service is unavailable, needs activation or cannot confirm submission, **Open email app** prepares a draft with the destination, subject, selected answer and current message. Review it and press **Send** in your email app. Sending this way reveals your own email address to the sender. If there is no default mail app, choose **Copy reply** and paste it into chat. You can also retry automatic delivery. A timeout may mean the first request went through, so a second send could create a duplicate.
+If a test or reply is missing, check your email spam folder and the form’s submissions and Spam view in [SilentForms](https://silentforms.com/docs/troubleshooting). A successful submission does not guarantee inbox placement. Use the default form settings. If you enable domain restrictions, allow the site that hosts the shared note. This app does not provide a CAPTCHA widget.
+
+If an automatic send fails, the recipient can retry in the app or copy their message into chat. A timeout can lead to duplicate replies if the first request actually went through. If you add an optional **Backup email** while connecting, the recipient can also choose to use their email app after a failure. This reveals your backup address to anyone with the link and their own address to you if they send.
+
+Links made before version 1.1 still open and support manual replies. To get automatic delivery for those notes, connect your inbox and send a newly created link. An older link has no SilentForms key.
 
 ## Photo themes
 
@@ -40,7 +43,7 @@ Open **Theme → My photo → Choose a photo**. Drag the preview to position the
 The browser needs to be able to decode the file. If it can’t read a camera format, use a JPG, PNG or WebP. A resized JPEG is made locally without the original filename or camera metadata. The recipient gets this complete image, including parts outside the displayed crop. Crop sensitive content out of the original before choosing it.
 
 - **Save HTML** embeds the photo directly without uploading it.
-- **Create link** uploads an encrypted image to the app’s Cloudflare R2 storage. The key and display settings travel in the URL fragment. Anyone with the link can see the photo. A local browser transferring a photo draft to online email setup also uploads an encrypted copy.
+- **Create link** uploads an encrypted image to the app’s Cloudflare R2 storage. The photo key and display settings travel in the URL fragment. Anyone with the link can see the photo.
 - **Delete uploaded photo** is available in the link dialog while the current upload receipt is in memory. Deleting takes that picture out of all links using this upload. Existing downloads, screenshots and the text in the link are unaffected. Closing or reloading the editor loses the deletion receipt. Pictures do not automatically expire.
 
 ## Offline alternative
@@ -49,10 +52,10 @@ Open [dist/index.html](dist/index.html) in a browser, downloading it first if yo
 
 ## Privacy and limitations
 
-- The editor is public. Shared links contain the whole note and reply email encoded in the URL fragment. Anyone with the link can read and forward them, including someone with access to the chat or browser history. Links do not expire and can’t be revoked. The puzzles are for fun.
-- The app has no database or inbox. FormSubmit handles email confirmation. Creating a link never sends an email. Reloading the editor clears unsaved changes.
-- Email setup sends a test request to FormSubmit. Sending an answer shares the destination, chosen answer and optional text with FormSubmit. The photo, confession and puzzles are excluded. The [provider’s FAQ](https://formsubmit.co/help) states a 30-day retention period for submissions.
-- Web editors generate links for their own origin. Downloaded copies default to the live editor at `confess520.vercel.app` for link creation. Activate your reply email on the site you actually use.
+- Anyone with the note link can read and forward it. The fragment includes the note, public form key and any optional backup address. The form key lets someone submit replies. It does not grant access to your dashboard. Never paste an API token, password or login link into the editor.
+- With **Remember on this device**, this browser stores the key and any backup address locally. Choose **Manage → Forget this inbox** to remove them here. Existing links keep their original destination. You can disable the form in SilentForms to stop new submissions. Links and downloaded copies remain readable.
+- The connection test sends a generic message to your form. A reply sends the chosen answer, optional text and a supportive message. The photo, puzzles and confession are excluded. [SilentForms stores submissions](https://silentforms.com/privacy) and metadata such as IP address in its service until the form owner deletes them. The recipient sees a disclosure before sending.
+- Web editors generate links for their own origin. Downloaded editors default to `confess520.vercel.app` for link creation. **Save HTML** leaves out the form key and backup address.
 
 ## Source
 
@@ -61,7 +64,7 @@ Open [dist/index.html](dist/index.html) in a browser, downloading it first if yo
 | `src/shell.html` | Page layout and controls |
 | `src/editor.js` | Sender form, preview, message editor and HTML export |
 | `src/customize.js`, `src/puzzles.js` | Theme controls, math editor and exact expression validation |
-| `src/links.js`, `src/delivery.js` | Link creation, validation, email activation and reply submission |
+| `src/inbox.js`, `src/links.js`, `src/delivery.js` | Inbox setup, link creation, validation and reply submission |
 | `src/photos.js`, `src/photos.css` | Photo chooser, crop controls and layout |
 | `src/photo-storage.js`, `worker/index.js` | Browser encryption, upload, retrieval and deletion |
 | `src/note.js` | Quiz, nickname, confession and reply flow |

@@ -1277,27 +1277,90 @@ dialog .links .link {
 .url {
   margin-bottom: 18px;
 }
-#email-setup {
+#inbox {
+  width: 100%;
+  min-height: 49px;
+  padding: 8px 14px;
+  border: 2px solid #85635a;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 2px 0 #eadcd1;
+  text-align: left;
+  font-size: 1rem;
+}
+#inbox .icon,
+#inbox-action,
+#delivery-summary,
+#connect summary {
+  color: var(--focus);
+}
+#inbox-action {
+  margin-left: auto;
+  font-size: 0.875rem;
+}
+#inbox.connected,
+#inbox:hover {
+  background: var(--wash);
+  border-color: var(--focus);
+}
+#inbox-feedback,
+#setup-status {
+  color: var(--focus);
+  font-size: 0.92rem;
+  margin: 8px 0;
+}
+#connect p {
+  text-wrap: pretty;
+  margin: 10px 0 14px;
+}
+#connect #key-help {
+  text-align: left;
+  margin: 6px 0;
+}
+#connect .remember,
+#delivery-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+#connect .remember,
+#connect summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+#remember {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--focus);
+}
+#backup-option {
+  text-align: left;
+  margin-bottom: 14px;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+#backup-option p {
+  margin: 0 0 8px;
+}
+#delivery-summary {
+  justify-content: center;
   border-top: 2px dashed var(--stitch);
   padding-top: 14px;
-  margin-top: 10px;
-  text-wrap: pretty;
+  margin: 10px 0 0;
 }
-#email-setup p {
-  margin: 0 0 6px;
-}
-#setup-address,
 #destination {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-#activate {
-  color: var(--focus);
-  margin-top: 0;
-}
-#setup-status:not(:empty) {
-  margin-top: 8px;
-  font-size: 0.92rem;
+.trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 .setup-again {
   margin: 0;
@@ -1411,7 +1474,7 @@ dialog .links .link {
 #backup-text {
   margin: 16px 0 8px;
 }
-#open-email {
+a.button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1426,14 +1489,6 @@ dialog .links .link {
 }
 .reply #status:not(:empty) {
   margin-bottom: 12px;
-}
-#send-reply.link,
-#send-reply.link + #again {
-  display: flex;
-  margin: 0 auto;
-}
-#send-reply.link {
-  color: var(--focus);
 }
 @media (max-height: 900px) {
   main:has(#compose) {
@@ -1513,6 +1568,13 @@ dialog .links .link {
   }
 }
 @media (max-width: 360px) {
+  #inbox {
+    font-size: 0.94rem;
+    padding-inline: 9px;
+  }
+  #inbox-action {
+    font-size: 0.8rem;
+  }
   .swatches {
     gap: 7px;
   }
@@ -2232,7 +2294,8 @@ function readSum(expression, target) {
 }
 
 // Links contain a versioned note in the URL fragment. Photos use an opaque reference.
-// No credentials or arbitrary network destinations are taken from a note.
+// SilentForms public form keys can receive submissions, never read them.
+// A note cannot choose an arbitrary network destination.
 // Use the site hosting this copy, including local preview and independent forks.
 // Downloaded editors still need a public destination for links.
 const hostedEditor =
@@ -2249,9 +2312,17 @@ function validAddress(value) {
     )
   );
 }
-function packNote(note, mode = 'note') {
+function validFormKey(value) {
+  return (
+    typeof value === 'string' &&
+    /^[a-z0-9_.+~-]{8,160}={0,2}$/i.test(value) &&
+    !/^your_access_key(?:_here)?$/i.test(value)
+  );
+}
+function packNote(note, inbox) {
+  if (!validFormKey(inbox?.key)) throw Error('Connect an inbox first');
   const payload = [
-    note.photo ? 2 : 1,
+    3,
     note.from,
     note.to,
     note.message,
@@ -2259,7 +2330,8 @@ function packNote(note, mode = 'note') {
     note.mascot,
     note.color,
     note.pattern,
-    note.email,
+    inbox.backup,
+    inbox.key,
   ];
   if (note.photo) {
     const { layout, x, y, zoom } = note.photo;
@@ -2270,19 +2342,25 @@ function packNote(note, mode = 'note') {
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replace(/=+$/, '');
-  return hostedEditor + '#' + mode + '=' + encoded;
+  return hostedEditor + '#note=' + encoded;
 }
 function unpackNote(fragment) {
   if (!fragment || fragment.length > 4500 || !/^[\w-]+$/.test(fragment))
     throw Error('Invalid link');
   const binary = atob(fragment.replaceAll('-', '+').replaceAll('_', '/'));
   const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-  const [version, from, to, message, sums, mascot, color, pattern, email, photo] = JSON.parse(
+  const [version, from, to, message, sums, mascot, color, pattern, email, route, picture] = JSON.parse(
     new TextDecoder('utf-8', { fatal: true }).decode(bytes),
   );
+  // Old links include a reply address but have no SilentForms destination.
+  const photo = version === 3 ? picture : version === 2 ? route : undefined;
+  const formKey = version === 3 ? route : null;
+  const validDestination = version === 3
+    ? validFormKey(formKey) && (email === '' || validAddress(email))
+    : validAddress(email);
   const validText = (s, max) => typeof s === 'string' && s.length <= max && s.trim();
   if (
-    ![1, 2].includes(version) ||
+    ![1, 2, 3].includes(version) ||
     !validText(from, 36) ||
     !['her', 'him'].includes(to) ||
     !validText(message, 240) ||
@@ -2293,7 +2371,7 @@ function unpackNote(fragment) {
     typeof color !== 'string' ||
     !/^#[0-9a-f]{6}$/i.test(color) ||
     !patterns.includes(pattern) ||
-    !validAddress(email)
+    !validDestination
   )
     throw Error('Invalid note');
   return {
@@ -2304,36 +2382,32 @@ function unpackNote(fragment) {
     color,
     pattern,
     email,
-    ...(version === 2 ? { photoRef: parsePhotoRef(photo) } : {}),
+    formKey,
+    ...(photo !== undefined || version === 2 ? { photoRef: parsePhotoRef(photo) } : {}),
     sums: sums.map((s, i) => readSum(s, targets[i])),
   };
 }
 
-async function postEmail(address, fields) {
-  if (!validAddress(address)) throw Error('Invalid email');
+async function postEmail(key, fields) {
+  if (!validFormKey(key)) throw Error('Invalid key');
   const control = new AbortController();
-  const timer = setTimeout(() => control.abort(), 12000);
+  const timer = setTimeout(() => control.abort(), 15000);
   try {
-    const response = await fetch(
-      'https://formsubmit.co/ajax/' + encodeURIComponent(address).replace('%40', '@'),
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        referrerPolicy: 'origin',
-        credentials: 'omit',
-        signal: control.signal,
-        body: JSON.stringify({ ...fields, _url: hostedEditor, _template: 'table' }),
-      },
-    );
+    const response = await fetch('https://silentforms.com/api/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      referrerPolicy: 'origin',
+      credentials: 'omit',
+      redirect: 'error',
+      signal: control.signal,
+      body: JSON.stringify({ accessKey: key, from_name: 'Dear You', sf_extra: '', ...fields }),
+    });
+    if ([401, 403].includes(response.status)) throw Error('Invalid key');
+    if (response.status === 429) throw Error('Rate limit');
     if (!response.ok) throw Error('Submission failed');
     const result = await response.json();
-    // Some activation prompts use HTTP 200, even on a first reply.
-    if (/\b(?:activat(?:e|ion)|unactivated|not activated)\b/i.test(result.message || '')) {
-      if (fields.Answer) throw Error('Activation needed');
-      return;
-    }
-    if (result.success === 'true' || result.success === true) return;
-    throw Error('Submission failed');
+    if (result.status !== 'success' || result.success === false || result.ok === false)
+      throw Error('Submission failed');
   } finally {
     clearTimeout(timer);
   }
@@ -2635,7 +2709,7 @@ function play(note, preview = false) {
       ? 'Preview only. No email was sent.'
       : manual
         ? 'Check your email or chat app to make sure your reply went through.'
-        : 'FormSubmit accepted your reply for ' + note.from + '.';
+        : 'SilentForms accepted your reply for ' + note.from + '.';
     if (preview) {
       $('#their-words').textContent = message || ending.subject;
       $('#another').onclick = confess;
@@ -2651,7 +2725,7 @@ function play(note, preview = false) {
       time: 'I need a little time to think about it. Thank you for telling me how you feel. Can we talk again when I’m ready?',
     };
     pop(choice === 'yes' ? 950 : 570);
-    if (note.email || preview) {
+    if (note.formKey || note.email || preview) {
       emailReply(choice, replies[choice]);
       return;
     }
@@ -2714,8 +2788,10 @@ function play(note, preview = false) {
       <p class="lead">Your answer to <bdi id="recipient"></bdi> is “<strong id="decision"></strong>”.</p>
       <label class="label" for="response">Your message (editable)</label>
       <textarea id="response" rows="4" dir="auto" maxlength="480"></textarea>
+      <div class="trap" aria-hidden="true"><input name="sf_extra" tabindex="-1" autocomplete="off"></div>
       <p class="fine" id="sending-info"></p>
       <p id="status" class="feedback" role="status"></p>
+      <button class="button" id="send-reply">${icon('send')} ${preview ? 'Preview reply' : 'Send answer'}</button>
       <div id="fallback" hidden>
         <p class="fine" id="manual-info">Open the draft and press Send in your email app. Your email address will be visible to <strong id="destination"></strong>.</p>
         <a class="button" id="open-email" aria-describedby="manual-info">${icon('mail-icon')} Open email app</a>
@@ -2726,7 +2802,6 @@ function play(note, preview = false) {
         </div>
         <p class="feedback" id="copy-status" role="status"></p>
       </div>
-      <button class="button" id="send-reply">${icon('send')} ${preview ? 'Preview reply' : 'Send answer'}</button>
       <button class="link" id="again">Change my answer</button>
     </div>`);
     $('#recipient').textContent = note.from;
@@ -2734,7 +2809,7 @@ function play(note, preview = false) {
     $('#response').value = defaultText;
     $('#sending-info').textContent = preview
       ? 'Preview only. No email will be sent.'
-      : 'FormSubmit emails your answer and message to the sender. It keeps submissions for 30 days.';
+      : 'SilentForms emails your answer and message to the sender and saves a copy in their dashboard.';
     const send = $('#send-reply');
     const again = $('#again');
     const response = $('#response');
@@ -2742,18 +2817,17 @@ function play(note, preview = false) {
     const fallback = $('#fallback');
     again.onclick = confess;
 
-    function offerEmailDraft(needsActivation) {
+    function offerBackup(reason) {
       const open = $('#open-email');
       const backup = $('#backup-text');
       const done = $('#manual-done');
       const feedback = $('#copy-status');
-      $('#destination').textContent = note.email;
-      status.textContent = needsActivation
-        ? 'The sender’s email still needs activation.'
-        : 'We couldn’t confirm sending. Your reply is still here.';
-      $('#sending-info').hidden = true;
-      send.className = 'link';
-      send.textContent = 'Retry automatic send';
+      $('#destination').textContent = note.email || '';
+      open.hidden = $('#manual-info').hidden = !note.email;
+      status.textContent = reason;
+      $('#sending-info').hidden = !note.formKey;
+      send.hidden = !note.formKey;
+      send.textContent = 'Try sending again';
       fallback.hidden = false;
       function updateDraft() {
         const message = response.value.trim();
@@ -2761,7 +2835,7 @@ function play(note, preview = false) {
         backup.value = text;
         backup.hidden = done.hidden = true;
         feedback.textContent = '';
-        open.href = emailDraft(note.email, subject, text);
+        if (note.email) open.href = emailDraft(note.email, subject, text);
       }
       updateDraft();
       response.oninput = updateDraft;
@@ -2779,8 +2853,15 @@ function play(note, preview = false) {
           : 'Copy the selected text into your chat.';
       };
       done.onclick = () => finishReply(choice, response.value.trim(), true);
-      open.focus({ preventScroll: true });
-      status.scrollIntoView({ block: 'center' });
+      if (note.formKey) {
+        send.focus({ preventScroll: true });
+        status.scrollIntoView({ block: 'center' });
+      }
+    }
+
+    if (!preview && !note.formKey) {
+      offerBackup('This older link supports replies by email app or chat. Ask for a new link to reply here.');
+      return;
     }
 
     send.onclick = async () => {
@@ -2791,8 +2872,9 @@ function play(note, preview = false) {
       status.textContent = 'Sending your answer…';
       try {
         if (!preview) {
-          await postEmail(note.email, {
-            _subject: subject,
+          await postEmail(note.formKey, {
+            subject,
+            sf_extra: $('[name=sf_extra]').value,
             Answer: label,
             ...(message ? { message } : {}),
             'From Dear You': endings[choice].sender,
@@ -2803,7 +2885,11 @@ function play(note, preview = false) {
       } catch (err) {
         if (!send.isConnected) return;
         send.disabled = again.disabled = response.readOnly = false;
-        offerEmailDraft(err.message === 'Activation needed');
+        offerBackup(err.message === 'Invalid key'
+          ? 'The sender’s inbox is unavailable. Ask for a new link or copy your reply into chat.'
+          : err.message === 'Rate limit'
+            ? 'Please wait a minute before sending again. Your reply is still here.'
+            : 'We couldn’t confirm sending. Your reply is still here.');
       }
     };
   }
@@ -2820,7 +2906,6 @@ const defaultMessage = 'You’re my favorite reason to smile.';
 const draft = {
   to: 'her',
   from: '',
-  email: '',
   message: defaultMessage,
   mascot: 'her',
   color: palettes.her,
@@ -2848,8 +2933,11 @@ function editor(returning = false) {
     <p class="lead">Three little puzzles. One big question.</p>
     <label class="label" for="from">Your name</label>
     <div class="name">${icon('person')}<input type="text" id="from" placeholder="Your name or nickname" maxlength="36" dir="auto" aria-describedby="error"></div>
-    <div class="email-label"><label class="label" for="email">Reply email</label><small>For shared links</small></div>
-    <div class="name">${icon('mail-icon')}<input type="email" id="email" autocomplete="email" placeholder="you@example.com" maxlength="254" aria-describedby="error"></div>
+    <div class="email-label"><span class="label" id="inbox-label">Reply email</span><small>For shared links</small></div>
+    <button type="button" id="inbox" aria-labelledby="inbox-label inbox-state inbox-action">
+      ${icon('mail-icon')}<span id="inbox-state"></span><span id="inbox-action"></span>
+    </button>
+    <p id="inbox-feedback" class="feedback" role="status"></p>
     <p class="error" id="error" role="alert"></p>
     <fieldset>
       <legend>Who’s it for?</legend>
@@ -2875,8 +2963,8 @@ function editor(returning = false) {
   const form = $('#compose');
   const name = $('#from');
   name.value = draft.from;
-  const email = $('#email');
-  email.value = draft.email;
+  updateInbox();
+  $('#inbox').onclick = () => connectInbox(false);
   form.noValidate = true;
   form.elements.to.value = draft.to;
   form.onchange = (event) => {
@@ -2899,7 +2987,6 @@ function editor(returning = false) {
   };
   $('#preview').onclick = () => {
     draft.from = name.value.trim();
-    draft.email = email.value.trim();
     back.hidden = false;
     guide.hidden = true;
     $('#share-app').hidden = true;
@@ -2915,9 +3002,6 @@ function editor(returning = false) {
       error(name, 'Add your name so they know who it’s from.');
       return;
     }
-    draft.email = email.value.trim();
-    if (!validAddress(draft.email))
-      return error(email, 'Enter your email to receive their answer.');
     createLink();
   };
 }
@@ -2934,10 +3018,10 @@ function instructions() {
   dialog(
     'How it works',
     `<ol>
-    <li>Sign your name and enter your reply email. Choose the wording, then edit the message, puzzles and theme.</li>
+    <li>Sign your name. Choose <strong>Connect inbox</strong> and get a free SilentForms key by verifying your email. Paste the public form key and check your test email.</li>
+    <li>Choose the wording, then edit the message, puzzles and theme.</li>
     <li>To use a picture, open <strong>Theme</strong>, pick <strong>My photo</strong>, then choose how it appears.</li>
-    <li>Choose <strong>Create link</strong> and then <strong>Copy link</strong>. Share it privately. Anyone with the link can see the note, photo and reply address.</li>
-    <li>For automatic replies, choose <strong>Send setup email</strong> once and activate FormSubmit in your inbox. If sending fails, they can still reply from their own email app.</li>
+    <li>Choose <strong>Create link</strong> and then <strong>Copy link</strong>. Share it privately. They can send an answer right here. Only add a backup email if you want them to see that address.</li>
     <li><strong>Save HTML</strong> gives you an offline copy. Replies to that file use chat instead of email.</li>
     </ol>
     <button class="button" id="done">Got it</button>`,
@@ -2986,7 +3070,7 @@ function renderLetter() {
         : '';
     })
     .join('\n');
-  const payload = JSON.stringify({ ...draft, email: '' })
+  const payload = JSON.stringify(draft)
     .replaceAll('<', '\\u003c')
     .replaceAll('>', '\\u003e')
     .replaceAll('&', '\\u0026');
@@ -3297,8 +3381,8 @@ async function loadPhoto(note) {
   delete note.photoRef;
 }
 
-async function prepareLink(mode = 'note') {
-  if (!draft.photo || uploaded?.src === draft.photo.src) return packNote(draft, mode);
+async function prepareLink(inbox) {
+  if (!draft.photo || uploaded?.src === draft.photo.src) return packNote(draft, inbox);
   if (modal.open) modal.close();
   dialog(
     'Saving your photo',
@@ -3310,7 +3394,7 @@ async function prepareLink(mode = 'note') {
     await storePhoto(pending);
     if (!state.isConnected || !modal.open || pending !== draft.photo) return null;
     modal.close();
-    return packNote(draft, mode);
+    return packNote(draft, inbox);
   } catch (err) {
     if (!state.isConnected || !modal.open) return null;
     $('#dialog-title').textContent = 'Photo upload paused';
@@ -3526,51 +3610,131 @@ function editTheme() {
   setupPhotoEditor(next, update);
 }
 
-// Creating a link never contacts the email service. A photo upload is the only
-// network request needed before the sender can copy their link.
-async function createLink() {
-  const url = await prepareLink();
-  if (url) shareDialog(url, false);
+// The public submission key belongs to this editor, never to a received note.
+// Keep it out of exported HTML, previews and links to the blank app.
+const inboxStorage = 'dear-you:silentforms-v1';
+let inbox = null;
+let rememberInbox = true;
+try {
+  const saved = JSON.parse(localStorage.getItem(inboxStorage));
+  if (validFormKey(saved?.key) && (saved.backup === '' || validAddress(saved.backup)))
+    inbox = { key: saved.key, backup: saved.backup };
+} catch {
+  // Storage is optional, including when opening the downloaded editor.
+  rememberInbox = false;
 }
 
-function enableEmailSetup() {
-  const activate = $('#activate');
+function updateInbox(message = '') {
+  $('#inbox-state').textContent = inbox ? 'Inbox connected' : 'Connect inbox';
+  $('#inbox-action').textContent = inbox ? 'Manage' : 'Set up once';
+  $('#inbox').classList.toggle('connected', Boolean(inbox));
+  $('#inbox-feedback').textContent = message;
+}
+
+function setInbox(next, remember) {
+  inbox = next;
+  rememberInbox = remember;
+  try {
+    localStorage.removeItem(inboxStorage);
+    if (next && remember) localStorage.setItem(inboxStorage, JSON.stringify(next));
+  } catch {
+    rememberInbox = false;
+  }
+}
+
+function connectInbox(creating) {
+  dialog(
+    inbox ? 'Your reply inbox' : 'Connect your inbox',
+    `<form id="connect" autocomplete="off" novalidate>
+      <p>When they tap <strong>Send answer</strong>, their reply goes straight to your inbox.</p>
+      <a class="button secondary" href="https://silentforms.com/get-access-key" id="get-key" target="_blank" rel="noopener noreferrer">Get a free key ↗</a>
+      <p class="fine">Enter your email on SilentForms, click the confirmation link in your inbox, then paste the key here.</p>
+      <label class="label" for="form-key">SilentForms access key</label>
+      <input type="text" id="form-key" placeholder="Paste your public form key" spellcheck="false" autocapitalize="none" aria-describedby="key-help setup-status">
+      <p class="fine" id="key-help">This key goes in your link. Never use a password or private API token.</p>
+      <label class="remember"><input id="remember" type="checkbox"> Remember on this device</label>
+      <details id="backup-option">
+        <summary>Backup email (optional)</summary>
+        <p class="fine">Only for manual replies if sending fails. Anyone with the link can see this address.</p>
+        <input type="email" id="backup-email" aria-label="Backup email" placeholder="you@example.com" maxlength="254" autocomplete="off">
+      </details>
+      <p class="feedback" id="setup-status" role="status"></p>
+      <button class="button" id="connect-submit">${icon('mail-icon')} ${inbox ? 'Send test & save' : 'Send test & connect'}</button>
+      ${inbox ? '<button type="button" class="link" id="disconnect">Forget this inbox</button>' : ''}
+    </form>`,
+  );
+  const form = $('#connect');
+  const keyInput = $('#form-key');
+  const remember = $('#remember');
+  const backupInput = $('#backup-email');
   const status = $('#setup-status');
-  const local = location.protocol === 'file:';
-  const address = draft.email;
-  $('#setup-address').textContent = address;
-  if (local) activate.textContent = 'Set up online';
-  activate.onclick = async () => {
-    if (local) {
-      const url = await prepareLink('setup');
-      if (url) location.assign(url);
+  const submit = $('#connect-submit');
+  remember.checked = rememberInbox;
+  if (inbox) {
+    keyInput.value = inbox.key;
+    backupInput.value = inbox.backup;
+    $('#backup-option').open = Boolean(inbox.backup);
+    $('#disconnect').onclick = () => {
+      setInbox(null, false);
+      modal.close();
+      updateInbox('Inbox forgotten on this device. Existing links still work.');
+    };
+  }
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const key = keyInput.value.trim();
+    const backup = $('#backup-option').open ? backupInput.value.trim() : '';
+    if (!validFormKey(key)) {
+      status.textContent = 'Paste the public access key from SilentForms.';
+      keyInput.focus();
       return;
     }
-    activate.disabled = true;
-    status.textContent = 'Requesting your setup email…';
-    try {
-      await postEmail(address, {
-        _subject: 'Dear You · Email setup',
-        message: 'Your email is ready to receive answers to your Dear You notes.',
-      });
-      activate.hidden = true;
-      status.textContent =
-        'Check your inbox and spam folder. Click Activate Form in the FormSubmit email. If you received a test message instead, you’re all set.';
-    } catch {
-      status.textContent =
-        'We couldn’t confirm setup. Check your inbox or try again later. Your link still works, and they can reply from their email app.';
-      activate.disabled = false;
+    if (backup && !validAddress(backup)) {
+      $('#backup-option').open = true;
+      status.textContent = 'Check your backup email or leave it blank.';
+      backupInput.focus();
+      return;
     }
+    for (const control of form.elements) control.disabled = true;
+    status.textContent = 'Sending a test to your inbox…';
+    try {
+      await postEmail(key, {
+        subject: 'Dear You · Your inbox test',
+        message: 'Your inbox is connected. When someone replies to your note, look for their answer here.',
+      });
+    } catch (err) {
+      for (const control of form.elements) control.disabled = false;
+      status.textContent = err.message === 'Invalid key'
+        ? 'SilentForms rejected this key. Check the key and your form settings.'
+        : err.message === 'Rate limit'
+          ? 'Too many requests. Wait a minute and try again.'
+          : 'We couldn’t confirm the test. Check your connection and try again.';
+      return;
+    }
+    if (!form.isConnected || !modal.open) return;
+    setInbox({ key, backup }, remember.checked);
+    modal.close();
+    updateInbox('Check your inbox for the test before sharing.' +
+      (rememberInbox ? '' : ' Connected for this tab only.'));
+    if (creating) createLink(true);
   };
 }
 
-function shareDialog(url, appOnly) {
+// A connected sender goes straight to the copy button. The inbox test only
+// runs when the sender explicitly asks for it in the connection dialog.
+async function createLink(justConnected = false) {
+  if (!inbox) return connectInbox(true);
+  const url = await prepareLink(inbox);
+  if (url) shareDialog(url, false, justConnected);
+}
+
+function shareDialog(url, appOnly, justConnected = false) {
   const title = appOnly ? 'Share Dear You' : 'Your link is ready';
   const description = appOnly
     ? 'Invite a friend to make their own love note. Your draft stays here.'
-    : 'Share privately. Anyone with this link can see your note' +
-      (draft.photo ? ', photo' : '') +
-      ' and reply email.';
+    : 'Share privately. Anyone with this link can read your note and send a reply.' +
+      (inbox.backup ? ' Your backup email is visible too.' : '');
   dialog(
     title,
     `
@@ -3582,12 +3746,7 @@ function shareDialog(url, appOnly) {
       <button class="link" id="share-link">${icon('send')} Share link</button>
       <button class="link" id="done">Done</button>
     </div>
-    ${appOnly ? '' : `<section id="email-setup" aria-label="Automatic email replies">
-      <p>Replies go to <strong id="setup-address"></strong></p>
-      <p class="fine">First time? Activate this address once with FormSubmit for automatic replies. If sending fails, they can use their email app.</p>
-      <button class="link" id="activate">${icon('mail-icon')} Send setup email</button>
-      <p class="feedback" id="setup-status" role="status"></p>
-    </section>`}`,
+    ${appOnly ? '' : `<p id="delivery-summary">${icon('mail-icon')} ${justConnected ? 'Check your inbox for the test before sharing.' : 'Replies go straight to your inbox.'}</p>`}`,
   );
   if (!appOnly) addDeletePhoto();
   const field = $('#url');
@@ -3609,12 +3768,11 @@ function shareDialog(url, appOnly) {
     }
   };
   $('#done').onclick = () => modal.close();
-  if (!appOnly) enableEmailSetup();
 }
 
 async function start() {
   const hash = location.hash.slice(1);
-  // Keep old personal links on the domain where the sender activated email.
+  // Keep older personal links readable while directing new senders to Vercel.
   const previousHosts = ['xo520.vercel.app', 'dear-you-little-post.h-shnde-2790.chatgpt.site'];
   if (!hash && previousHosts.includes(location.hostname)) {
     location.replace('https://confess520.vercel.app/');
@@ -3654,13 +3812,12 @@ async function start() {
       document.title = 'Dear You · A note for you';
       return play(note);
     }
-    // A local editor can transfer its unsent draft to the live setup page.
-    // Never request an activation email just by opening a link.
-    Object.assign(draft, note);
+    // A legacy setup URL may restore a draft, never an inbox or a send action.
+    const { email, formKey, ...content } = note;
+    Object.assign(draft, content);
     customStyle = true;
     history.replaceState(null, '', location.pathname);
     editor();
-    createLink();
   } catch {
     show(`<h1 id="title" tabindex="-1">This link looks incomplete</h1>
       <p class="lead">Ask the sender to copy the whole link and send it again.</p>`);

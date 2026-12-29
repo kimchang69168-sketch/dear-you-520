@@ -270,7 +270,7 @@ function play(note, preview = false) {
       ? 'Preview only. No email was sent.'
       : manual
         ? 'Check your email or chat app to make sure your reply went through.'
-        : 'FormSubmit accepted your reply for ' + note.from + '.';
+        : 'SilentForms accepted your reply for ' + note.from + '.';
     if (preview) {
       $('#their-words').textContent = message || ending.subject;
       $('#another').onclick = confess;
@@ -286,7 +286,7 @@ function play(note, preview = false) {
       time: 'I need a little time to think about it. Thank you for telling me how you feel. Can we talk again when I’m ready?',
     };
     pop(choice === 'yes' ? 950 : 570);
-    if (note.email || preview) {
+    if (note.formKey || note.email || preview) {
       emailReply(choice, replies[choice]);
       return;
     }
@@ -349,8 +349,10 @@ function play(note, preview = false) {
       <p class="lead">Your answer to <bdi id="recipient"></bdi> is “<strong id="decision"></strong>”.</p>
       <label class="label" for="response">Your message (editable)</label>
       <textarea id="response" rows="4" dir="auto" maxlength="480"></textarea>
+      <div class="trap" aria-hidden="true"><input name="sf_extra" tabindex="-1" autocomplete="off"></div>
       <p class="fine" id="sending-info"></p>
       <p id="status" class="feedback" role="status"></p>
+      <button class="button" id="send-reply">${icon('send')} ${preview ? 'Preview reply' : 'Send answer'}</button>
       <div id="fallback" hidden>
         <p class="fine" id="manual-info">Open the draft and press Send in your email app. Your email address will be visible to <strong id="destination"></strong>.</p>
         <a class="button" id="open-email" aria-describedby="manual-info">${icon('mail-icon')} Open email app</a>
@@ -361,7 +363,6 @@ function play(note, preview = false) {
         </div>
         <p class="feedback" id="copy-status" role="status"></p>
       </div>
-      <button class="button" id="send-reply">${icon('send')} ${preview ? 'Preview reply' : 'Send answer'}</button>
       <button class="link" id="again">Change my answer</button>
     </div>`);
     $('#recipient').textContent = note.from;
@@ -369,7 +370,7 @@ function play(note, preview = false) {
     $('#response').value = defaultText;
     $('#sending-info').textContent = preview
       ? 'Preview only. No email will be sent.'
-      : 'FormSubmit emails your answer and message to the sender. It keeps submissions for 30 days.';
+      : 'SilentForms emails your answer and message to the sender and saves a copy in their dashboard.';
     const send = $('#send-reply');
     const again = $('#again');
     const response = $('#response');
@@ -377,18 +378,17 @@ function play(note, preview = false) {
     const fallback = $('#fallback');
     again.onclick = confess;
 
-    function offerEmailDraft(needsActivation) {
+    function offerBackup(reason) {
       const open = $('#open-email');
       const backup = $('#backup-text');
       const done = $('#manual-done');
       const feedback = $('#copy-status');
-      $('#destination').textContent = note.email;
-      status.textContent = needsActivation
-        ? 'The sender’s email still needs activation.'
-        : 'We couldn’t confirm sending. Your reply is still here.';
-      $('#sending-info').hidden = true;
-      send.className = 'link';
-      send.textContent = 'Retry automatic send';
+      $('#destination').textContent = note.email || '';
+      open.hidden = $('#manual-info').hidden = !note.email;
+      status.textContent = reason;
+      $('#sending-info').hidden = !note.formKey;
+      send.hidden = !note.formKey;
+      send.textContent = 'Try sending again';
       fallback.hidden = false;
       function updateDraft() {
         const message = response.value.trim();
@@ -396,7 +396,7 @@ function play(note, preview = false) {
         backup.value = text;
         backup.hidden = done.hidden = true;
         feedback.textContent = '';
-        open.href = emailDraft(note.email, subject, text);
+        if (note.email) open.href = emailDraft(note.email, subject, text);
       }
       updateDraft();
       response.oninput = updateDraft;
@@ -414,8 +414,15 @@ function play(note, preview = false) {
           : 'Copy the selected text into your chat.';
       };
       done.onclick = () => finishReply(choice, response.value.trim(), true);
-      open.focus({ preventScroll: true });
-      status.scrollIntoView({ block: 'center' });
+      if (note.formKey) {
+        send.focus({ preventScroll: true });
+        status.scrollIntoView({ block: 'center' });
+      }
+    }
+
+    if (!preview && !note.formKey) {
+      offerBackup('This older link supports replies by email app or chat. Ask for a new link to reply here.');
+      return;
     }
 
     send.onclick = async () => {
@@ -426,8 +433,9 @@ function play(note, preview = false) {
       status.textContent = 'Sending your answer…';
       try {
         if (!preview) {
-          await postEmail(note.email, {
-            _subject: subject,
+          await postEmail(note.formKey, {
+            subject,
+            sf_extra: $('[name=sf_extra]').value,
             Answer: label,
             ...(message ? { message } : {}),
             'From Dear You': endings[choice].sender,
@@ -438,7 +446,11 @@ function play(note, preview = false) {
       } catch (err) {
         if (!send.isConnected) return;
         send.disabled = again.disabled = response.readOnly = false;
-        offerEmailDraft(err.message === 'Activation needed');
+        offerBackup(err.message === 'Invalid key'
+          ? 'The sender’s inbox is unavailable. Ask for a new link or copy your reply into chat.'
+          : err.message === 'Rate limit'
+            ? 'Please wait a minute before sending again. Your reply is still here.'
+            : 'We couldn’t confirm sending. Your reply is still here.');
       }
     };
   }

@@ -13,7 +13,7 @@ const bundle = read('src/shell.html')
     ['puzzles', 'delivery', 'note'].map((name) => read('src/' + name + '.js')).join('\n\n'),
   )
   .replace('/*editor*/', () =>
-    ['editor', 'photos', 'photo-storage', 'customize', 'links']
+    ['editor', 'photos', 'photo-storage', 'customize', 'inbox', 'links']
       .map((name) => read('src/' + name + '.js'))
       .join('\n\n'),
   )

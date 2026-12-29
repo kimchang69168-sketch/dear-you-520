@@ -1,5 +1,6 @@
 // Links contain a versioned note in the URL fragment. Photos use an opaque reference.
-// No credentials or arbitrary network destinations are taken from a note.
+// SilentForms public form keys can receive submissions, never read them.
+// A note cannot choose an arbitrary network destination.
 // Use the site hosting this copy, including local preview and independent forks.
 // Downloaded editors still need a public destination for links.
 const hostedEditor =
@@ -16,9 +17,17 @@ function validAddress(value) {
     )
   );
 }
-function packNote(note, mode = 'note') {
+function validFormKey(value) {
+  return (
+    typeof value === 'string' &&
+    /^[a-z0-9_.+~-]{8,160}={0,2}$/i.test(value) &&
+    !/^your_access_key(?:_here)?$/i.test(value)
+  );
+}
+function packNote(note, inbox) {
+  if (!validFormKey(inbox?.key)) throw Error('Connect an inbox first');
   const payload = [
-    note.photo ? 2 : 1,
+    3,
     note.from,
     note.to,
     note.message,
@@ -26,7 +35,8 @@ function packNote(note, mode = 'note') {
     note.mascot,
     note.color,
     note.pattern,
-    note.email,
+    inbox.backup,
+    inbox.key,
   ];
   if (note.photo) {
     const { layout, x, y, zoom } = note.photo;
@@ -37,19 +47,25 @@ function packNote(note, mode = 'note') {
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replace(/=+$/, '');
-  return hostedEditor + '#' + mode + '=' + encoded;
+  return hostedEditor + '#note=' + encoded;
 }
 function unpackNote(fragment) {
   if (!fragment || fragment.length > 4500 || !/^[\w-]+$/.test(fragment))
     throw Error('Invalid link');
   const binary = atob(fragment.replaceAll('-', '+').replaceAll('_', '/'));
   const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-  const [version, from, to, message, sums, mascot, color, pattern, email, photo] = JSON.parse(
+  const [version, from, to, message, sums, mascot, color, pattern, email, route, picture] = JSON.parse(
     new TextDecoder('utf-8', { fatal: true }).decode(bytes),
   );
+  // Old links include a reply address but have no SilentForms destination.
+  const photo = version === 3 ? picture : version === 2 ? route : undefined;
+  const formKey = version === 3 ? route : null;
+  const validDestination = version === 3
+    ? validFormKey(formKey) && (email === '' || validAddress(email))
+    : validAddress(email);
   const validText = (s, max) => typeof s === 'string' && s.length <= max && s.trim();
   if (
-    ![1, 2].includes(version) ||
+    ![1, 2, 3].includes(version) ||
     !validText(from, 36) ||
     !['her', 'him'].includes(to) ||
     !validText(message, 240) ||
@@ -60,7 +76,7 @@ function unpackNote(fragment) {
     typeof color !== 'string' ||
     !/^#[0-9a-f]{6}$/i.test(color) ||
     !patterns.includes(pattern) ||
-    !validAddress(email)
+    !validDestination
   )
     throw Error('Invalid note');
   return {
@@ -71,36 +87,32 @@ function unpackNote(fragment) {
     color,
     pattern,
     email,
-    ...(version === 2 ? { photoRef: parsePhotoRef(photo) } : {}),
+    formKey,
+    ...(photo !== undefined || version === 2 ? { photoRef: parsePhotoRef(photo) } : {}),
     sums: sums.map((s, i) => readSum(s, targets[i])),
   };
 }
 
-async function postEmail(address, fields) {
-  if (!validAddress(address)) throw Error('Invalid email');
+async function postEmail(key, fields) {
+  if (!validFormKey(key)) throw Error('Invalid key');
   const control = new AbortController();
-  const timer = setTimeout(() => control.abort(), 12000);
+  const timer = setTimeout(() => control.abort(), 15000);
   try {
-    const response = await fetch(
-      'https://formsubmit.co/ajax/' + encodeURIComponent(address).replace('%40', '@'),
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        referrerPolicy: 'origin',
-        credentials: 'omit',
-        signal: control.signal,
-        body: JSON.stringify({ ...fields, _url: hostedEditor, _template: 'table' }),
-      },
-    );
+    const response = await fetch('https://silentforms.com/api/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      referrerPolicy: 'origin',
+      credentials: 'omit',
+      redirect: 'error',
+      signal: control.signal,
+      body: JSON.stringify({ accessKey: key, from_name: 'Dear You', sf_extra: '', ...fields }),
+    });
+    if ([401, 403].includes(response.status)) throw Error('Invalid key');
+    if (response.status === 429) throw Error('Rate limit');
     if (!response.ok) throw Error('Submission failed');
     const result = await response.json();
-    // Some activation prompts use HTTP 200, even on a first reply.
-    if (/\b(?:activat(?:e|ion)|unactivated|not activated)\b/i.test(result.message || '')) {
-      if (fields.Answer) throw Error('Activation needed');
-      return;
-    }
-    if (result.success === 'true' || result.success === true) return;
-    throw Error('Submission failed');
+    if (result.status !== 'success' || result.success === false || result.ok === false)
+      throw Error('Submission failed');
   } finally {
     clearTimeout(timer);
   }

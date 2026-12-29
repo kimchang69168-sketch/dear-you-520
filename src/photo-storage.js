@@ -79,8 +79,8 @@ async function loadPhoto(note) {
   delete note.photoRef;
 }
 
-async function prepareLink(mode = 'note') {
-  if (!draft.photo || uploaded?.src === draft.photo.src) return packNote(draft, mode);
+async function prepareLink(inbox) {
+  if (!draft.photo || uploaded?.src === draft.photo.src) return packNote(draft, inbox);
   if (modal.open) modal.close();
   dialog(
     'Saving your photo',
@@ -92,7 +92,7 @@ async function prepareLink(mode = 'note') {
     await storePhoto(pending);
     if (!state.isConnected || !modal.open || pending !== draft.photo) return null;
     modal.close();
-    return packNote(draft, mode);
+    return packNote(draft, inbox);
   } catch (err) {
     if (!state.isConnected || !modal.open) return null;
     $('#dialog-title').textContent = 'Photo upload paused';

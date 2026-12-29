@@ -1260,27 +1260,90 @@ dialog .links .link {
 .url {
   margin-bottom: 18px;
 }
-#email-setup {
+#inbox {
+  width: 100%;
+  min-height: 49px;
+  padding: 8px 14px;
+  border: 2px solid #85635a;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 2px 0 #eadcd1;
+  text-align: left;
+  font-size: 1rem;
+}
+#inbox .icon,
+#inbox-action,
+#delivery-summary,
+#connect summary {
+  color: var(--focus);
+}
+#inbox-action {
+  margin-left: auto;
+  font-size: 0.875rem;
+}
+#inbox.connected,
+#inbox:hover {
+  background: var(--wash);
+  border-color: var(--focus);
+}
+#inbox-feedback,
+#setup-status {
+  color: var(--focus);
+  font-size: 0.92rem;
+  margin: 8px 0;
+}
+#connect p {
+  text-wrap: pretty;
+  margin: 10px 0 14px;
+}
+#connect #key-help {
+  text-align: left;
+  margin: 6px 0;
+}
+#connect .remember,
+#delivery-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+#connect .remember,
+#connect summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+#remember {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--focus);
+}
+#backup-option {
+  text-align: left;
+  margin-bottom: 14px;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+#backup-option p {
+  margin: 0 0 8px;
+}
+#delivery-summary {
+  justify-content: center;
   border-top: 2px dashed var(--stitch);
   padding-top: 14px;
-  margin-top: 10px;
-  text-wrap: pretty;
+  margin: 10px 0 0;
 }
-#email-setup p {
-  margin: 0 0 6px;
-}
-#setup-address,
 #destination {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-#activate {
-  color: var(--focus);
-  margin-top: 0;
-}
-#setup-status:not(:empty) {
-  margin-top: 8px;
-  font-size: 0.92rem;
+.trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 .setup-again {
   margin: 0;
@@ -1394,7 +1457,7 @@ dialog .links .link {
 #backup-text {
   margin: 16px 0 8px;
 }
-#open-email {
+a.button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1409,14 +1472,6 @@ dialog .links .link {
 }
 .reply #status:not(:empty) {
   margin-bottom: 12px;
-}
-#send-reply.link,
-#send-reply.link + #again {
-  display: flex;
-  margin: 0 auto;
-}
-#send-reply.link {
-  color: var(--focus);
 }
 @media (max-height: 900px) {
   main:has(#compose) {
@@ -1496,6 +1551,13 @@ dialog .links .link {
   }
 }
 @media (max-width: 360px) {
+  #inbox {
+    font-size: 0.94rem;
+    padding-inline: 9px;
+  }
+  #inbox-action {
+    font-size: 0.8rem;
+  }
   .swatches {
     gap: 7px;
   }
